@@ -1,14 +1,10 @@
-import 'package:json_annotation/json_annotation.dart';
-
-part 'api_response_model.g.dart';
-
-@JsonSerializable(genericArgumentFactories: true)
 class ApiResponse<T> {
   final bool success;
   final String? message;
   final T? data;
   final Map<String, dynamic>? errors;
   final Map<String, dynamic>? meta;
+  final Map<String, dynamic> raw;
 
   const ApiResponse({
     required this.success,
@@ -16,18 +12,55 @@ class ApiResponse<T> {
     this.data,
     this.errors,
     this.meta,
+    this.raw = const {},
   });
 
   factory ApiResponse.fromJson(
     Map<String, dynamic> json,
     T Function(Object? json) fromJsonT,
-  ) =>
-      _$ApiResponseFromJson(json, fromJsonT);
+  ) {
+    final successValue = json['success'];
+    final success = successValue is bool ? successValue : true;
+    final message = json['message']?.toString();
+    final errors = json['errors'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(json['errors'] as Map)
+        : null;
+    final meta = json['meta'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(json['meta'] as Map)
+        : null;
 
-  Map<String, dynamic> toJson(Object Function(T value) toJsonT) =>
-      _$ApiResponseToJson(this, toJsonT);
+    Object? candidate = json.containsKey('data') ? json['data'] : json;
+    T? parsed;
+    if (candidate != null) {
+      parsed = _safeParse(candidate, fromJsonT, fallbackSource: json);
+    }
 
-  // Helper constructors
+    return ApiResponse<T>(
+      success: success,
+      message: message,
+      data: parsed,
+      errors: errors,
+      meta: meta,
+      raw: Map<String, dynamic>.from(json),
+    );
+  }
+
+  static T? _safeParse<T>(
+    Object? candidate,
+    T Function(Object? json) fromJsonT, {
+    required Map<String, dynamic> fallbackSource,
+  }) {
+    try {
+      return fromJsonT(candidate);
+    } catch (_) {
+      try {
+        return fromJsonT(fallbackSource);
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+
   factory ApiResponse.success({
     required T data,
     String? message,
@@ -54,37 +87,26 @@ class ApiResponse<T> {
     );
   }
 
-  // Check if response has data
   bool get hasData => data != null;
-
-  // Check if response has errors
   bool get hasErrors => errors != null && errors!.isNotEmpty;
-
-  // Get error message
   String get errorMessage => message ?? 'An error occurred';
 
-  // Get validation errors
   Map<String, List<String>> get validationErrors {
     if (!hasErrors) return {};
-    
     final Map<String, List<String>> result = {};
     errors!.forEach((key, value) {
       if (value is List) {
-        result[key] = value.cast<String>();
-      } else if (value is String) {
-        result[key] = [value];
+        result[key] = value.map((item) => item.toString()).toList();
       } else {
         result[key] = [value.toString()];
       }
     });
-    
     return result;
   }
 
   @override
-  String toString() {
-    return 'ApiResponse{success: $success, message: $message, data: $data, errors: $errors}';
-  }
+  String toString() =>
+      'ApiResponse{success: $success, message: $message, data: $data, errors: $errors}';
 
   @override
   bool operator ==(Object other) =>
@@ -99,7 +121,7 @@ class ApiResponse<T> {
   @override
   int get hashCode =>
       success.hashCode ^
-      message.hashCode ^
-      data.hashCode ^
-      errors.hashCode;
+      (message?.hashCode ?? 0) ^
+      (data?.hashCode ?? 0) ^
+      (errors?.hashCode ?? 0);
 }

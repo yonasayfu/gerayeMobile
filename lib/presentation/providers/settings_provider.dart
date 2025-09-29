@@ -132,14 +132,41 @@ class Settings extends _$Settings {
 
     result.fold(
       (failure) => state = state.copyWith(error: failure.message),
-      (_) => state = state.copyWith(
-        settings: state.settings.copyWith(
-          isNotificationsEnabled: isNotificationsEnabled,
-          isPushNotificationsEnabled: isPushNotificationsEnabled,
-          isEmailNotificationsEnabled: isEmailNotificationsEnabled,
-          notificationFrequency: frequency,
-        ),
-      ),
+      (_) {
+        final current = state.settings;
+        // Update local state with provided values, keeping existing when null
+        state = state.copyWith(
+          settings: current.copyWith(
+            isNotificationsEnabled: isNotificationsEnabled ?? current.isNotificationsEnabled,
+            isPushNotificationsEnabled: isPushNotificationsEnabled ?? current.isPushNotificationsEnabled,
+            isEmailNotificationsEnabled: isEmailNotificationsEnabled ?? current.isEmailNotificationsEnabled,
+            notificationFrequency: frequency ?? current.notificationFrequency,
+          ),
+        );
+
+        // Emit analytics events
+        final analytics = getIt<AnalyticsService>();
+        if (isNotificationsEnabled != null) {
+          analytics.logEvent('settings_notifications_toggle', params: {
+            'enabled': isNotificationsEnabled,
+          });
+        }
+        if (isPushNotificationsEnabled != null) {
+          analytics.logEvent('settings_push_toggle', params: {
+            'enabled': isPushNotificationsEnabled,
+          });
+        }
+        if (isEmailNotificationsEnabled != null) {
+          analytics.logEvent('settings_email_toggle', params: {
+            'enabled': isEmailNotificationsEnabled,
+          });
+        }
+        if (frequency != null) {
+          analytics.logEvent('settings_notification_frequency', params: {
+            'frequency': frequency.name,
+          });
+        }
+      },
     );
   }
 

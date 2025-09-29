@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../core/constants/api_endpoints.dart';
@@ -57,15 +58,9 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
         queryParameters: queryParams,
       );
 
-      if (response.data['success'] == true) {
-        final List<dynamic> usersJson = response.data['data']['users'];
-        return usersJson.map((json) => UserModel.fromJson(json)).toList();
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to fetch users',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'Failed to fetch users');
+      final usersJson = _extractList(body, preferredKeys: ['users', 'data']);
+      return usersJson.map((json) => UserModel.fromJson(_ensureMap(json))).toList();
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -76,15 +71,9 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
   Future<UserModel> getUserById(int id) async {
     try {
       final response = await _dioClient.get('${ApiEndpoints.users}/$id');
-
-      if (response.data['success'] == true) {
-        return UserModel.fromJson(response.data['data']);
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'User not found',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'User not found');
+      final data = _extractData(body);
+      return UserModel.fromJson(data);
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -98,15 +87,9 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
         '${ApiEndpoints.users}/$id',
         data: data,
       );
-
-      if (response.data['success'] == true) {
-        return UserModel.fromJson(response.data['data']);
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to update user',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'Failed to update user');
+      final payload = _extractData(body);
+      return UserModel.fromJson(payload);
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -117,10 +100,10 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
   Future<void> deleteUser(int id) async {
     try {
       final response = await _dioClient.delete('${ApiEndpoints.users}/$id');
-
-      if (response.data['success'] != true) {
+      if (response.statusCode != null && response.statusCode! >= 400) {
+        final body = _mapOrNull(response.data);
         throw ServerException(
-          message: response.data['message'] ?? 'Failed to delete user',
+          message: body?['message']?.toString() ?? 'Failed to delete user',
           code: response.statusCode,
         );
       }
@@ -137,16 +120,9 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
         '${ApiEndpoints.users}/search',
         queryParameters: {'q': query},
       );
-
-      if (response.data['success'] == true) {
-        final List<dynamic> usersJson = response.data['data'];
-        return usersJson.map((json) => UserModel.fromJson(json)).toList();
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Search failed',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'Search failed');
+      final usersJson = _extractList(body, preferredKeys: ['results', 'data']);
+      return usersJson.map((json) => UserModel.fromJson(_ensureMap(json))).toList();
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -157,16 +133,9 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
   Future<List<UserModel>> getStaffUsers() async {
     try {
       final response = await _dioClient.get('${ApiEndpoints.users}/staff');
-
-      if (response.data['success'] == true) {
-        final List<dynamic> usersJson = response.data['data'];
-        return usersJson.map((json) => UserModel.fromJson(json)).toList();
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to fetch staff users',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'Failed to fetch staff users');
+      final usersJson = _extractList(body, preferredKeys: ['staff', 'data']);
+      return usersJson.map((json) => UserModel.fromJson(_ensureMap(json))).toList();
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -180,15 +149,9 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
         '${ApiEndpoints.users}/$id/role',
         data: {'role': role},
       );
-
-      if (response.data['success'] == true) {
-        return UserModel.fromJson(response.data['data']);
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to update user role',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'Failed to update user role');
+      final payload = _extractData(body);
+      return UserModel.fromJson(payload);
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -202,18 +165,84 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
         '${ApiEndpoints.users}/$id/status',
         data: {'is_active': isActive},
       );
-
-      if (response.data['success'] == true) {
-        return UserModel.fromJson(response.data['data']);
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to update user status',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'Failed to update user status');
+      final payload = _extractData(body);
+      return UserModel.fromJson(payload);
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
     }
+  }
+
+  Map<String, dynamic> _parseBody(Response response, {required String errorMessage}) {
+    if (response.statusCode != null && response.statusCode! >= 400) {
+      final body = _mapOrNull(response.data);
+      throw ServerException(
+        message: body?['message']?.toString() ?? errorMessage,
+        code: response.statusCode,
+      );
+    }
+
+    final map = _mapOrNull(response.data);
+    if (map == null) {
+      throw ServerException(message: 'Unexpected response format', code: response.statusCode);
+    }
+    return map;
+  }
+
+  Map<String, dynamic>? _mapOrNull(dynamic value) {
+    if (value is Map<String, dynamic>) {
+      return value;
+    }
+    if (value is Map) {
+      return value.map((key, value) => MapEntry(key.toString(), value));
+    }
+    return null;
+  }
+
+  Map<String, dynamic> _extractData(Map<String, dynamic> body) {
+    final data = body['data'];
+    if (data is Map<String, dynamic>) {
+      return data;
+    }
+    if (body.containsKey('user') && body['user'] is Map<String, dynamic>) {
+      return Map<String, dynamic>.from(body['user'] as Map);
+    }
+    return body;
+      throw ServerException(message: 'Unexpected data format', code: null);
+  }
+
+  List<dynamic> _extractList(
+    Map<String, dynamic> body, {
+    List<String> preferredKeys = const ['data'],
+  }) {
+    for (final key in preferredKeys) {
+      final value = body[key];
+      if (value is List) {
+        return value;
+      }
+      if (value is Map && value['data'] is List) {
+        return List<dynamic>.from(value['data'] as List);
+      }
+    }
+
+    if (body['data'] is List) {
+      return List<dynamic>.from(body['data'] as List);
+    }
+    if (body['results'] is List) {
+      return List<dynamic>.from(body['results'] as List);
+    }
+
+    throw ServerException(message: 'Unexpected list response format', code: null);
+  }
+
+  Map<String, dynamic> _ensureMap(dynamic value) {
+    if (value is Map<String, dynamic>) {
+      return value;
+    }
+    if (value is Map) {
+      return value.map((key, value) => MapEntry(key.toString(), value));
+    }
+    throw ServerException(message: 'Unexpected item format', code: null);
   }
 }

@@ -3,7 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/analytics/analytics_service.dart';
+import '../../../core/di/injection.dart';
+import '../../providers/persona_provider.dart';
+import '../../providers/visit_provider.dart';
 import '../../widgets/healthcare/visit_card.dart';
+import '../../../data/models/visit_service_model.dart';
 
 class VisitsPage extends ConsumerStatefulWidget {
   const VisitsPage({super.key});
@@ -21,7 +26,14 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
-    _loadVisits();
+    _tabController.addListener(() {
+      if (_tabController.indexIsChanging) return;
+      final tab = VisitTab.values[_tabController.index];
+      getIt<AnalyticsService>().logEvent(
+        'visits_tab_viewed',
+        params: {'tab': tab.name},
+      );
+    });
   }
 
   @override
@@ -31,14 +43,12 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
     super.dispose();
   }
 
-  void _loadVisits() {
-    // Load visits from provider
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+    final persona = ref.watch(mobilePersonaProvider);
+    final tabs = VisitTab.values;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Visits'),
@@ -49,93 +59,94 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
             icon: const Icon(Icons.filter_list),
             onPressed: _showFilterDialog,
           ),
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: () => AppNavigation.toVisitCreate(context),
-          ),
+          if (persona == MobilePersona.superAdmin)
+            IconButton(
+              icon: const Icon(Icons.add),
+              onPressed: () => AppNavigation.toVisitCreate(context),
+            ),
         ],
         bottom: TabBar(
           controller: _tabController,
-          tabs: const [
-            Tab(text: 'Today'),
-            Tab(text: 'Scheduled'),
-            Tab(text: 'In Progress'),
-            Tab(text: 'Completed'),
-          ],
+          tabs: tabs
+              .map(
+                (tab) => Tab(text: _tabLabel(tab)),
+              )
+              .toList(),
         ),
       ),
       body: TabBarView(
         controller: _tabController,
-        children: [
-          _buildVisitsList('today'),
-          _buildVisitsList('scheduled'),
-          _buildVisitsList('in_progress'),
-          _buildVisitsList('completed'),
-        ],
+        children: tabs.map(_buildVisitsList).toList(),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => AppNavigation.toVisitCreate(context),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: persona == MobilePersona.superAdmin
+          ? FloatingActionButton(
+              onPressed: () => AppNavigation.toVisitCreate(context),
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 
-  Widget _buildVisitsList(String status) {
-    // Mock data based on status
-    final visits = _getMockVisits(status);
-    
-    if (visits.isEmpty) {
-      return _buildEmptyState(status);
-    }
-    
-    return RefreshIndicator(
-      onRefresh: () async => _loadVisits(),
-      child: ListView.builder(
-        controller: _scrollController,
-        padding: const EdgeInsets.all(8),
-        itemCount: visits.length,
-        itemBuilder: (context, index) {
-          final visit = visits[index];
-          return VisitCard(
-            visit: visit,
-            onTap: () => AppNavigation.toVisitDetail(context, visit['id'].toString()),
-            onCheckIn: () => _checkInVisit(visit),
-            onCheckOut: () => _checkOutVisit(visit),
-            onComplete: () => _completeVisit(visit),
-            onCancel: () => _cancelVisit(visit),
-          );
-        },
-      ),
+  Widget _buildVisitsList(VisitTab tab) {
+    final persona = ref.watch(mobilePersonaProvider);
+    final visitsAsync = ref.watch(visitListProvider(tab));
+
+    return visitsAsync.when(
+      data: (visits) {
+        if (visits.isEmpty) {
+          return _buildEmptyState(tab);
+        }
+
+        return RefreshIndicator(
+          onRefresh: () async => ref.refresh(visitListProvider(tab).future),
+          child: ListView.builder(
+            controller: _scrollController,
+            padding: const EdgeInsets.all(8),
+            itemCount: visits.length,
+            itemBuilder: (context, index) {
+              final visit = visits[index];
+              return VisitCard(
+                visit: visit,
+                showActions: persona != MobilePersona.patient,
+                onTap: () => AppNavigation.toVisitDetail(context, visit.id.toString()),
+                onCheckIn: () => _checkInVisit(visit),
+                onCheckOut: () => _checkOutVisit(visit),
+                onComplete: () => _completeVisit(visit),
+                onCancel: () => _cancelVisit(visit),
+              );
+            },
+          ),
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stack) => _buildErrorState(tab, error),
     );
   }
 
-  Widget _buildEmptyState(String status) {
+  Widget _buildEmptyState(VisitTab tab) {
     final theme = Theme.of(context);
     String message;
     IconData icon;
-    
-    switch (status) {
-      case 'today':
+
+    switch (tab) {
+      case VisitTab.today:
         message = 'No visits scheduled for today';
         icon = Icons.today_outlined;
         break;
-      case 'scheduled':
+      case VisitTab.scheduled:
         message = 'No upcoming visits scheduled';
         icon = Icons.schedule_outlined;
         break;
-      case 'in_progress':
+      case VisitTab.inProgress:
         message = 'No visits currently in progress';
         icon = Icons.play_circle_outline;
         break;
-      case 'completed':
+      case VisitTab.completed:
         message = 'No completed visits';
         icon = Icons.check_circle_outline;
         break;
-      default:
-        message = 'No visits found';
-        icon = Icons.medical_services_outlined;
     }
-    
+
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -153,14 +164,67 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
             ),
           ),
           const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: () => AppNavigation.toVisitCreate(context),
-            icon: const Icon(Icons.add),
-            label: const Text('Schedule Visit'),
-          ),
+          if (ref.read(mobilePersonaProvider) == MobilePersona.superAdmin)
+            ElevatedButton.icon(
+              onPressed: () => AppNavigation.toVisitCreate(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Schedule Visit'),
+            ),
         ],
       ),
     );
+  }
+
+  Widget _buildErrorState(VisitTab tab, Object error) {
+    final theme = Theme.of(context);
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.cloud_off,
+              size: 48,
+              color: theme.colorScheme.onSurface.withOpacity(0.4),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Unable to load ${_tabLabel(tab).toLowerCase()} visits',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              error.toString(),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurface.withOpacity(0.6),
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () => ref.refresh(visitListProvider(tab)),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _tabLabel(VisitTab tab) {
+    switch (tab) {
+      case VisitTab.today:
+        return 'Today';
+      case VisitTab.scheduled:
+        return 'Scheduled';
+      case VisitTab.inProgress:
+        return 'In Progress';
+      case VisitTab.completed:
+        return 'Completed';
+    }
   }
 
   void _showFilterDialog() {
@@ -189,53 +253,19 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
     );
   }
 
-  void _checkInVisit(Map<String, dynamic> visit) {
-    AppNavigation.toVisitCheckIn(context, visit['id'].toString());
+  void _checkInVisit(VisitServiceModel visit) {
+    AppNavigation.toVisitCheckIn(context, visit.id.toString());
   }
 
-  void _checkOutVisit(Map<String, dynamic> visit) {
-    AppNavigation.toVisitCheckOut(context, visit['id'].toString());
+  void _checkOutVisit(VisitServiceModel visit) {
+    AppNavigation.toVisitCheckOut(context, visit.id.toString());
   }
 
-  void _completeVisit(Map<String, dynamic> visit) {
+  void _completeVisit(VisitServiceModel visit) {
     // Implement complete visit logic
   }
 
-  void _cancelVisit(Map<String, dynamic> visit) {
+  void _cancelVisit(VisitServiceModel visit) {
     // Implement cancel visit logic
-  }
-
-  List<Map<String, dynamic>> _getMockVisits(String status) {
-    // Return mock data based on status
-    switch (status) {
-      case 'today':
-        return [
-          {
-            'id': 1,
-            'patient_name': 'John Doe',
-            'service_type': 'consultation',
-            'status': 'scheduled',
-            'priority': 'normal',
-            'visit_date': DateTime.now().toIso8601String().split('T')[0],
-            'scheduled_start_time': '09:00:00',
-            'scheduled_end_time': '10:00:00',
-          },
-        ];
-      case 'scheduled':
-        return [
-          {
-            'id': 2,
-            'patient_name': 'Jane Smith',
-            'service_type': 'checkup',
-            'status': 'scheduled',
-            'priority': 'normal',
-            'visit_date': DateTime.now().add(const Duration(days: 1)).toIso8601String().split('T')[0],
-            'scheduled_start_time': '14:00:00',
-            'scheduled_end_time': '15:00:00',
-          },
-        ];
-      default:
-        return [];
-    }
   }
 }

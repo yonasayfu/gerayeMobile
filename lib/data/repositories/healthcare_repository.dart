@@ -9,6 +9,7 @@ import '../models/visit_service_model.dart';
 import '../models/staff_model.dart';
 import '../models/api_response_model.dart';
 import '../models/pagination_model.dart';
+import '../models/notification_model.dart';
 
 abstract class HealthcareRepository {
   // Patient operations
@@ -136,7 +137,7 @@ abstract class HealthcareRepository {
   Future<Either<Failure, dynamic>> sendMessage(int userId, Map<String, dynamic> message);
 
   // Notification operations
-  Future<Either<Failure, PaginationModel<dynamic>>> getNotifications({
+  Future<Either<Failure, PaginationModel<NotificationModel>>> getNotifications({
     int? page,
     int? perPage,
     bool? unreadOnly,
@@ -678,18 +679,82 @@ class HealthcareRepositoryImpl implements HealthcareRepository {
   }
 
   @override
-  Future<Either<Failure, PaginationModel<dynamic>>> getNotifications({int? page, int? perPage, bool? unreadOnly}) async {
-    throw UnimplementedError();
+  Future<Either<Failure, PaginationModel<NotificationModel>>> getNotifications({
+    int? page,
+    int? perPage,
+    bool? unreadOnly,
+  }) async {
+    if (await _networkInfo.isConnected) {
+      try {
+        final response = await _apiService.getNotifications(
+          page: page,
+          perPage: perPage,
+          unreadOnly: unreadOnly,
+        );
+
+        if (response.success && response.data != null) {
+          final pagination = response.data!;
+          final notifications = pagination.data
+              .map((item) => NotificationModel.fromJson(_ensureMap(item)))
+              .toList();
+
+          final mapped = PaginationModel<NotificationModel>(
+            currentPage: pagination.currentPage,
+            lastPage: pagination.lastPage,
+            perPage: pagination.perPage,
+            total: pagination.total,
+            hasMore: pagination.hasMore,
+            data: notifications,
+          );
+
+          return Right(mapped);
+        } else {
+          return Left(ServerFailure(response.message ?? 'Failed to fetch notifications'));
+        }
+      } catch (e) {
+        return Left(ServerFailure(e.toString()));
+      }
+    } else {
+      return Left(NetworkFailure('No internet connection'));
+    }
   }
 
   @override
   Future<Either<Failure, void>> markNotificationAsRead(int id) async {
-    throw UnimplementedError();
+    if (await _networkInfo.isConnected) {
+      try {
+        final response = await _apiService.markNotificationAsRead(id);
+
+        if (response.success) {
+          return const Right(null);
+        } else {
+          return Left(ServerFailure(response.message ?? 'Failed to mark notification as read'));
+        }
+      } catch (e) {
+        return Left(ServerFailure(e.toString()));
+      }
+    } else {
+      return Left(NetworkFailure('No internet connection'));
+    }
   }
 
   @override
   Future<Either<Failure, void>> registerPushToken(Map<String, dynamic> tokenData) async {
-    throw UnimplementedError();
+    if (await _networkInfo.isConnected) {
+      try {
+        final response = await _apiService.registerPushToken(tokenData);
+
+        if (response.success) {
+          return const Right(null);
+        } else {
+          return Left(ServerFailure(response.message ?? 'Failed to register push token'));
+        }
+      } catch (e) {
+        return Left(ServerFailure(e.toString()));
+      }
+    } else {
+      return Left(NetworkFailure('No internet connection'));
+    }
   }
 
   @override
@@ -705,5 +770,15 @@ class HealthcareRepositoryImpl implements HealthcareRepository {
   @override
   Future<Either<Failure, Map<String, dynamic>>> bulkExport(Map<String, dynamic> exportData) async {
     throw UnimplementedError();
+  }
+
+  Map<String, dynamic> _ensureMap(dynamic value) {
+    if (value is Map<String, dynamic>) {
+      return value;
+    }
+    if (value is Map) {
+      return value.map((key, value) => MapEntry(key.toString(), value));
+    }
+    return {};
   }
 }

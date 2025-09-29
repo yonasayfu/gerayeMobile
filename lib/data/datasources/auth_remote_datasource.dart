@@ -30,15 +30,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         ApiEndpoints.login,
         data: request.toJson(),
       );
-
-      if (response.data['success'] == true) {
-        return AuthResponse.fromJson(response.data['data']);
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Login failed',
-          code: response.statusCode,
-        );
-      }
+      return AuthResponse.fromJson(_expectMap(response.data));
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -52,15 +44,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         ApiEndpoints.register,
         data: request.toJson(),
       );
-
-      if (response.data['success'] == true) {
-        return AuthResponse.fromJson(response.data['data']);
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Registration failed',
-          code: response.statusCode,
-        );
-      }
+      return AuthResponse.fromJson(_expectMap(response.data));
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -79,24 +63,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<AuthResponse> refreshToken(String refreshToken) async {
-    try {
-      final response = await _dioClient.post(
-        ApiEndpoints.refresh,
-        data: {'refresh_token': refreshToken},
-      );
-
-      if (response.data['success'] == true) {
-        return AuthResponse.fromJson(response.data['data']);
-      } else {
-        throw AuthException(
-          message: response.data['message'] ?? 'Token refresh failed',
-          code: response.statusCode,
-        );
-      }
-    } catch (e) {
-      if (e is AppException) rethrow;
-      throw AuthException(message: e.toString());
-    }
+    throw AuthException(message: 'Token refresh is not available', code: 501);
   }
 
   @override
@@ -106,10 +73,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         ApiEndpoints.forgotPassword,
         data: request.toJson(),
       );
-
-      if (response.data['success'] != true) {
+      final data = _expectMap(response.data);
+      if (response.statusCode != null && response.statusCode! >= 400) {
         throw ServerException(
-          message: response.data['message'] ?? 'Failed to send reset email',
+          message: data['message']?.toString() ?? 'Failed to send reset email',
           code: response.statusCode,
         );
       }
@@ -126,10 +93,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         ApiEndpoints.resetPassword,
         data: request.toJson(),
       );
-
-      if (response.data['success'] != true) {
+      final data = _expectMap(response.data);
+      if (response.statusCode != null && response.statusCode! >= 400) {
         throw ServerException(
-          message: response.data['message'] ?? 'Password reset failed',
+          message: data['message']?.toString() ?? 'Password reset failed',
           code: response.statusCode,
         );
       }
@@ -143,15 +110,14 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Future<UserModel> getCurrentUser() async {
     try {
       final response = await _dioClient.get(ApiEndpoints.user);
-
-      if (response.data['success'] == true) {
-        return UserModel.fromJson(response.data['data']);
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to get user data',
-          code: response.statusCode,
-        );
+      final body = _expectMap(response.data);
+      final data = body['data'] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(body['data'] as Map<String, dynamic>)
+          : body;
+      if (body['modules'] is Map<String, dynamic>) {
+        data['modules'] = body['modules'];
       }
+      return UserModel.fromJson(data);
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -161,14 +127,14 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<void> updateProfile(Map<String, dynamic> data) async {
     try {
-      final response = await _dioClient.put(
+      final response = await _dioClient.patch(
         ApiEndpoints.user,
         data: data,
       );
-
-      if (response.data['success'] != true) {
+      final body = _expectMap(response.data);
+      if (response.statusCode != null && response.statusCode! >= 400) {
         throw ServerException(
-          message: response.data['message'] ?? 'Profile update failed',
+          message: body['message']?.toString() ?? 'Profile update failed',
           code: response.statusCode,
         );
       }
@@ -181,24 +147,17 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<void> changePassword(String currentPassword, String newPassword) async {
     try {
-      final response = await _dioClient.put(
-        '${ApiEndpoints.user}/password',
-        data: {
-          'current_password': currentPassword,
-          'password': newPassword,
-          'password_confirmation': newPassword,
-        },
-      );
-
-      if (response.data['success'] != true) {
-        throw ServerException(
-          message: response.data['message'] ?? 'Password change failed',
-          code: response.statusCode,
-        );
-      }
+      throw ServerException(message: 'Password change endpoint is not available');
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
     }
+  }
+
+  Map<String, dynamic> _expectMap(dynamic raw) {
+    if (raw is Map<String, dynamic>) {
+      return raw;
+    }
+    throw ServerException(message: 'Unexpected response format from server');
   }
 }

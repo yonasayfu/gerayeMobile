@@ -5,18 +5,40 @@ import '../../core/errors/failures.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/repositories/settings_repository.dart';
 import '../datasources/settings_local_datasource.dart';
+import '../datasources/settings_remote_datasource.dart';
 
 @LazySingleton(as: SettingsRepository)
 class SettingsRepositoryImpl implements SettingsRepository {
   final SettingsLocalDataSource _localDataSource;
+  final SettingsRemoteDataSource _remoteDataSource;
 
-  SettingsRepositoryImpl(this._localDataSource);
+  SettingsRepositoryImpl(
+    this._localDataSource,
+    this._remoteDataSource,
+  );
 
   @override
   Future<Either<Failure, AppSettings>> getSettings() async {
     try {
-      final settings = await _localDataSource.getSettings();
-      return Right(settings);
+      final localSettings = await _localDataSource.getSettings();
+
+      try {
+        final remote = await _remoteDataSource.fetchNotificationSettings();
+        final push = remote['enable_push'];
+        final email = remote['enable_email'];
+        final merged = localSettings.copyWith(
+          isNotificationsEnabled: remote['enable_notifications'] is bool
+              ? remote['enable_notifications'] as bool
+              : (push is bool && email is bool ? (push || email) : localSettings.isNotificationsEnabled),
+          isPushNotificationsEnabled: push is bool ? push : localSettings.isPushNotificationsEnabled,
+          isEmailNotificationsEnabled: email is bool ? email : localSettings.isEmailNotificationsEnabled,
+        );
+        await _localDataSource.saveSettings(merged);
+        return Right(merged);
+      } catch (e) {
+        // Fallback to local settings if remote fails
+        return Right(localSettings);
+      }
     } catch (e) {
       return Left(UnknownFailure(message: e.toString()));
     }
@@ -84,6 +106,19 @@ class SettingsRepositoryImpl implements SettingsRepository {
         notificationFrequency: frequency,
       );
       await _localDataSource.saveSettings(updatedSettings);
+
+      try {
+        final payload = <String, dynamic>{
+          if (isPushNotificationsEnabled != null) 'enable_push': isPushNotificationsEnabled,
+          if (isEmailNotificationsEnabled != null) 'enable_email': isEmailNotificationsEnabled,
+          if (isNotificationsEnabled != null) 'enable_notifications': isNotificationsEnabled,
+        };
+        if (payload.isNotEmpty) {
+          await _remoteDataSource.updateNotificationSettings(payload);
+        }
+      } catch (_) {
+        // ignore remote failure to keep UI responsive
+      }
       return const Right(null);
     } catch (e) {
       return Left(UnknownFailure(message: e.toString()));

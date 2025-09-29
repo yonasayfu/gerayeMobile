@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../core/di/injection.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/usecases/auth_usecases.dart';
+import '../../core/notifications/notification_service.dart';
 
 part 'auth_provider.g.dart';
 
@@ -130,6 +131,12 @@ class Auth extends _$Auth {
 
   Future<void> logout() async {
     state = state.copyWith(isLoading: true);
+
+    try {
+      await getIt<NotificationService>().unregisterToken();
+    } catch (_) {
+      // Ignore errors while best-effort unregistering the token
+    }
 
     final result = await _logoutUseCase();
 

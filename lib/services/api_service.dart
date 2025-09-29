@@ -283,10 +283,10 @@ class ApiResponse<T> {
 
   factory ApiResponse.fromJson(Map<String, dynamic> json, T Function(dynamic) fromJson) {
     return ApiResponse<T>(
-      success: json['success'] ?? false,
+      success: json['success'] is bool ? json['success'] as bool : true,
       data: json['data'] != null ? fromJson(json['data']) : null,
-      message: json['message'],
-      statusCode: json['status_code'],
+      message: json['message']?.toString(),
+      statusCode: json['status_code'] as int?,
     );
   }
 }

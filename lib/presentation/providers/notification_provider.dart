@@ -2,8 +2,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../core/analytics/analytics_service.dart';
 import '../../core/di/injection.dart';
 import '../../core/notifications/notification_service.dart';
+import '../../data/models/notification_model.dart';
+import '../../data/repositories/healthcare_repository.dart';
 
 part 'notification_provider.g.dart';
 
@@ -72,6 +75,8 @@ class Notification extends _$Notification {
         isInitialized: true,
       );
 
+      await _loadRemoteNotifications();
+
       // Listen to new notifications
       _notificationSubscription = _notificationService.notificationStream.listen(
         _handleNewNotification,
@@ -95,35 +100,96 @@ class Notification extends _$Notification {
       notifications: updatedNotifications,
       unreadCount: state.unreadCount + 1,
     );
+
+    getIt<AnalyticsService>().logEvent(
+      'notification_received',
+      params: {'notification_id': notification.id},
+    );
+  }
+
+  Future<void> _loadRemoteNotifications() async {
+    final repository = getIt<HealthcareRepository>();
+    final result = await repository.getNotifications(page: 1, perPage: 20);
+
+    result.fold(
+      (failure) => null,
+      (pagination) {
+        final remotePayloads = pagination.data
+            .map((model) => _toPayload(model))
+            .toList();
+
+        final merged = <String, NotificationPayload>{
+          for (final notification in remotePayloads) notification.id: notification,
+        };
+
+        for (final notification in state.notifications) {
+          merged.putIfAbsent(notification.id, () => notification);
+        }
+
+        final notifications = merged.values.toList()
+          ..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
+
+        final unread = notifications.where((notification) => notification.readAt == null).length;
+
+        state = state.copyWith(
+          notifications: notifications,
+          unreadCount: unread,
+        );
+
+        getIt<AnalyticsService>().logEvent(
+          'notifications_refresh',
+          params: {'count': notifications.length, 'unread': unread},
+        );
+      },
+    );
   }
 
   Future<void> markAsRead(String notificationId) async {
-    final updatedNotifications = state.notifications.map((notification) {
-      if (notification.id == notificationId) {
-        // Mark as read (you might want to add a 'read' field to NotificationPayload)
-        return notification;
-      }
-      return notification;
-    }).toList();
+    final repository = getIt<HealthcareRepository>();
+    final id = int.tryParse(notificationId);
+    if (id == null) return;
 
-    state = state.copyWith(
-      notifications: updatedNotifications,
-      unreadCount: state.unreadCount > 0 ? state.unreadCount - 1 : 0,
+    final result = await repository.markNotificationAsRead(id);
+    result.fold(
+      (failure) => null,
+      (_) {
+        final updatedNotifications = state.notifications.map((notification) {
+          if (notification.id == notificationId) {
+            return notification.copyWith(readAt: DateTime.now());
+          }
+          return notification;
+        }).toList();
+
+        final unread = updatedNotifications.where((notification) => notification.readAt == null).length;
+
+        state = state.copyWith(
+          notifications: updatedNotifications,
+          unreadCount: unread,
+        );
+      },
     );
   }
 
   Future<void> markAllAsRead() async {
-    state = state.copyWith(unreadCount: 0);
+    final updatedNotifications = state.notifications
+        .map((notification) => notification.copyWith(readAt: DateTime.now()))
+        .toList();
+
+    state = state.copyWith(
+      notifications: updatedNotifications,
+      unreadCount: 0,
+    );
   }
 
   Future<void> clearNotification(String notificationId) async {
     final updatedNotifications = state.notifications
         .where((notification) => notification.id != notificationId)
         .toList();
+    final unread = updatedNotifications.where((notification) => notification.readAt == null).length;
 
     state = state.copyWith(
       notifications: updatedNotifications,
-      unreadCount: state.unreadCount > 0 ? state.unreadCount - 1 : 0,
+      unreadCount: unread,
     );
   }
 
@@ -156,11 +222,26 @@ class Notification extends _$Notification {
     await _initializeNotifications();
   }
 
+  Future<void> refreshNotifications() async {
+    await _loadRemoteNotifications();
+  }
+
   @override
   void dispose() {
     _notificationSubscription?.cancel();
     _tokenSubscription?.cancel();
     super.dispose();
+  }
+
+  NotificationPayload _toPayload(NotificationModel model) {
+    return NotificationPayload(
+      id: model.id.toString(),
+      title: model.title ?? '',
+      body: model.body ?? '',
+      data: model.data,
+      receivedAt: model.createdAt,
+      readAt: model.readAt,
+    );
   }
 }
 

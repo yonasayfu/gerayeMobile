@@ -26,12 +26,18 @@ import '../../presentation/pages/staff/staff_schedule_page.dart';
 import '../../presentation/pages/messages/conversations_page.dart';
 import '../../presentation/pages/messages/chat_page.dart';
 import '../../presentation/pages/notifications/notifications_page.dart';
+import '../../presentation/pages/patient/my_documents_page.dart';
+import '../../presentation/pages/patient/my_invoices_page.dart';
 import '../../presentation/pages/analytics/analytics_page.dart';
 import '../../presentation/pages/inventory/inventory_page.dart';
 import '../../presentation/pages/insurance/insurance_page.dart';
 import '../../presentation/pages/marketing/marketing_page.dart';
 import '../../presentation/pages/emergency/emergency_page.dart';
 import '../../presentation/providers/auth_provider.dart';
+import '../../presentation/providers/persona_provider.dart';
+import '../../domain/entities/module_access.dart';
+import '../../presentation/pages/auth/unsupported_role_page.dart';
+import '../access/mobile_access_control.dart';
 
 // Route names for Healthcare App
 class AppRoutes {
@@ -43,6 +49,7 @@ class AppRoutes {
   static const String home = '/home';
   static const String profile = '/profile';
   static const String settings = '/settings';
+  static const String unsupportedRole = '/unsupported-role';
 
   // Healthcare Core Features
   static const String dashboard = '/dashboard';
@@ -98,11 +105,13 @@ class AppRoutes {
   // Documents & Files
   static const String documents = '/documents';
   static const String documentViewer = '/documents/:id/view';
+  static const String myInvoices = '/billing';
 }
 
 // Router provider
 final routerProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authProvider);
+  final persona = ref.watch(mobilePersonaProvider);
   
   return GoRouter(
     initialLocation: AppRoutes.splash,
@@ -110,6 +119,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final isAuthenticated = authState.isAuthenticated;
       final isLoading = authState.isLoading;
+      final modules = authState.user?.modules ?? const [];
+      final hasMobileAccess = persona != MobilePersona.unsupported;
       
       // Show splash while loading
       if (isLoading) {
@@ -132,11 +143,30 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       
       // Redirect to home if authenticated and trying to access auth routes
-      if (isAuthenticated && (state.matchedLocation == AppRoutes.login || 
-                             state.matchedLocation == AppRoutes.register)) {
+      if (isAuthenticated && (state.matchedLocation == AppRoutes.login ||
+          state.matchedLocation == AppRoutes.register)) {
         return AppRoutes.home;
       }
-      
+
+      if (isAuthenticated && !hasMobileAccess &&
+          state.matchedLocation != AppRoutes.unsupportedRole) {
+        return AppRoutes.unsupportedRole;
+      }
+
+      if (isAuthenticated && hasMobileAccess &&
+          state.matchedLocation == AppRoutes.unsupportedRole) {
+        return AppRoutes.home;
+      }
+
+      // Enforce module-based navigation guard
+      if (isAuthenticated) {
+        final requiredModuleKey = _moduleKeyForLocation(state.matchedLocation);
+        if (requiredModuleKey != null &&
+            !_hasModuleAccess(modules, requiredModuleKey)) {
+          return AppRoutes.home;
+        }
+      }
+
       // No redirect needed
       return null;
     },
@@ -163,6 +193,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.forgotPassword,
         name: 'forgot-password',
         builder: (context, state) => const ForgotPasswordPage(),
+      ),
+
+      GoRoute(
+        path: AppRoutes.unsupportedRole,
+        name: 'unsupported-role',
+        builder: (context, state) => const UnsupportedRolePage(),
       ),
       
       // Main app routes
@@ -328,6 +364,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const NotificationsPage(),
       ),
 
+      // Patient self-service: documents & invoices
+      GoRoute(
+        path: AppRoutes.documents,
+        name: 'documents',
+        builder: (context, state) => const MyDocumentsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.myInvoices,
+        name: 'billing',
+        builder: (context, state) => const MyInvoicesPage(),
+      ),
+
       // Analytics route
       GoRoute(
         path: AppRoutes.analytics,
@@ -413,6 +461,31 @@ extension GoRouterExtension on GoRouter {
     }
     pushReplacement(location);
   }
+}
+
+bool _hasModuleAccess(List<ModuleAccess> modules, String key) {
+  for (final module in modules) {
+    if (module.key == key && module.canView) {
+      return true;
+    }
+  }
+  return false;
+}
+
+String? _moduleKeyForLocation(String location) {
+  if (location.startsWith(AppRoutes.dashboard)) return 'dashboards';
+  if (location.startsWith(AppRoutes.patients)) return 'patients';
+  if (location.startsWith(AppRoutes.visits)) return 'clinical';
+  if (location.startsWith(AppRoutes.staff)) return 'staff-ops';
+  if (location.startsWith(AppRoutes.messages)) return 'communication';
+  if (location.startsWith(AppRoutes.notifications)) return 'communication';
+  if (location.startsWith(AppRoutes.analytics)) return 'dashboards';
+  if (location.startsWith(AppRoutes.inventory)) return 'inventory';
+  if (location.startsWith(AppRoutes.insurance)) return 'insurance';
+  if (location.startsWith(AppRoutes.marketing)) return 'marketing';
+  if (location.startsWith(AppRoutes.emergency)) return 'events';
+  if (location.startsWith(AppRoutes.reports)) return 'reports';
+  return null;
 }
 
 // Healthcare Navigation helper methods
@@ -508,6 +581,14 @@ class AppNavigation {
 
   static void toNotifications(BuildContext context) {
     context.push(AppRoutes.notifications);
+  }
+
+  static void toDocuments(BuildContext context) {
+    context.push(AppRoutes.documents);
+  }
+
+  static void toMyInvoices(BuildContext context) {
+    context.push(AppRoutes.myInvoices);
   }
 
   // Healthcare Features

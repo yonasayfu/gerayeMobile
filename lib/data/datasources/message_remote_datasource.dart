@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../core/constants/api_endpoints.dart';
@@ -34,16 +35,11 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
         ApiEndpoints.conversations,
         queryParameters: {'page': page, 'limit': limit},
       );
-
-      if (response.data['success'] == true) {
-        final List<dynamic> conversationsJson = response.data['data']['conversations'];
-        return conversationsJson.map((json) => ConversationModel.fromJson(json)).toList();
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to fetch conversations',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'Failed to fetch conversations');
+      final conversations = _extractList(body, preferredKeys: ['conversations', 'data']);
+      return conversations
+          .map((json) => ConversationModel.fromJson(_ensureMap(json)))
+          .toList();
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -54,15 +50,9 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
   Future<ConversationModel> getConversation(int id) async {
     try {
       final response = await _dioClient.get('${ApiEndpoints.conversations}/$id');
-
-      if (response.data['success'] == true) {
-        return ConversationModel.fromJson(response.data['data']);
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Conversation not found',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'Conversation not found');
+      final data = _extractData(body);
+      return ConversationModel.fromJson(data);
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -76,15 +66,9 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
         ApiEndpoints.conversations,
         data: request.toJson(),
       );
-
-      if (response.data['success'] == true) {
-        return ConversationModel.fromJson(response.data['data']);
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to create conversation',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'Failed to create conversation');
+      final data = _extractData(body);
+      return ConversationModel.fromJson(data);
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -95,13 +79,7 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
   Future<void> deleteConversation(int id) async {
     try {
       final response = await _dioClient.delete('${ApiEndpoints.conversations}/$id');
-
-      if (response.data['success'] != true) {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to delete conversation',
-          code: response.statusCode,
-        );
-      }
+      _ensureSuccess(response, errorMessage: 'Failed to delete conversation');
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -115,16 +93,9 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
         '${ApiEndpoints.conversations}/$conversationId/messages',
         queryParameters: {'page': page, 'limit': limit},
       );
-
-      if (response.data['success'] == true) {
-        final List<dynamic> messagesJson = response.data['data']['messages'];
-        return messagesJson.map((json) => MessageModel.fromJson(json)).toList();
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to fetch messages',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'Failed to fetch messages');
+      final messagesJson = _extractList(body, preferredKeys: ['messages', 'data']);
+      return messagesJson.map((json) => MessageModel.fromJson(_ensureMap(json))).toList();
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -138,15 +109,9 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
         ApiEndpoints.messages,
         data: request.toJson(),
       );
-
-      if (response.data['success'] == true) {
-        return MessageModel.fromJson(response.data['data']);
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to send message',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'Failed to send message');
+      final data = _extractData(body);
+      return MessageModel.fromJson(data);
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -160,15 +125,9 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
         '${ApiEndpoints.messages}/$id',
         data: {'content': content},
       );
-
-      if (response.data['success'] == true) {
-        return MessageModel.fromJson(response.data['data']);
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to update message',
-          code: response.statusCode,
-        );
-      }
+      final body = _parseBody(response, errorMessage: 'Failed to update message');
+      final data = _extractData(body);
+      return MessageModel.fromJson(data);
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -179,13 +138,7 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
   Future<void> deleteMessage(int id) async {
     try {
       final response = await _dioClient.delete('${ApiEndpoints.messages}/$id');
-
-      if (response.data['success'] != true) {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to delete message',
-          code: response.statusCode,
-        );
-      }
+      _ensureSuccess(response, errorMessage: 'Failed to delete message');
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -196,13 +149,7 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
   Future<void> markMessageAsRead(int messageId) async {
     try {
       final response = await _dioClient.post('${ApiEndpoints.messages}/$messageId/read');
-
-      if (response.data['success'] != true) {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to mark message as read',
-          code: response.statusCode,
-        );
-      }
+      _ensureSuccess(response, errorMessage: 'Failed to mark message as read');
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -213,13 +160,7 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
   Future<void> markConversationAsRead(int conversationId) async {
     try {
       final response = await _dioClient.post('${ApiEndpoints.conversations}/$conversationId/read');
-
-      if (response.data['success'] != true) {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to mark conversation as read',
-          code: response.statusCode,
-        );
-      }
+      _ensureSuccess(response, errorMessage: 'Failed to mark conversation as read');
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
@@ -235,18 +176,95 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
         '${ApiEndpoints.messages}/upload',
         data: {'file_path': filePath},
       );
-
-      if (response.data['success'] == true) {
-        return response.data['data']['url'];
-      } else {
-        throw ServerException(
-          message: response.data['message'] ?? 'Failed to upload attachment',
-          code: response.statusCode,
-        );
+      final body = _parseBody(response, errorMessage: 'Failed to upload attachment');
+      final data = _extractData(body);
+      final url = data['url'];
+      if (url is String) {
+        return url;
       }
+      throw ServerException(message: 'Upload response missing URL', code: response.statusCode);
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
     }
+  }
+
+  Map<String, dynamic> _parseBody(Response response, {required String errorMessage}) {
+    if (response.statusCode != null && response.statusCode! >= 400) {
+      final body = _mapOrNull(response.data);
+      throw ServerException(
+        message: body?['message']?.toString() ?? errorMessage,
+        code: response.statusCode,
+      );
+    }
+
+    final map = _mapOrNull(response.data);
+    if (map == null) {
+      throw ServerException(message: 'Unexpected response format', code: response.statusCode);
+    }
+    return map;
+  }
+
+  void _ensureSuccess(Response response, {required String errorMessage}) {
+    if (response.statusCode != null && response.statusCode! >= 400) {
+      final body = _mapOrNull(response.data);
+      throw ServerException(
+        message: body?['message']?.toString() ?? errorMessage,
+        code: response.statusCode,
+      );
+    }
+  }
+
+  Map<String, dynamic>? _mapOrNull(dynamic value) {
+    if (value is Map<String, dynamic>) {
+      return value;
+    }
+    if (value is Map) {
+      return value.map((key, value) => MapEntry(key.toString(), value));
+    }
+    return null;
+  }
+
+  Map<String, dynamic> _extractData(Map<String, dynamic> body) {
+    final data = body['data'];
+    if (data is Map<String, dynamic>) {
+      return data;
+    }
+    if (body['message'] is Map<String, dynamic>) {
+      return Map<String, dynamic>.from(body['message'] as Map);
+    }
+    return body;
+      throw ServerException(message: 'Unexpected data format', code: null);
+  }
+
+  List<dynamic> _extractList(
+    Map<String, dynamic> body, {
+    List<String> preferredKeys = const ['data'],
+  }) {
+    for (final key in preferredKeys) {
+      final value = body[key];
+      if (value is List) {
+        return value;
+      }
+      if (value is Map && value['data'] is List) {
+        return List<dynamic>.from(value['data'] as List);
+      }
+    }
+
+    if (body['data'] is List) {
+      return List<dynamic>.from(body['data'] as List);
+    }
+
+    throw ServerException(message: 'Unexpected list response format', code: null);
+  }
+
+  Map<String, dynamic> _ensureMap(dynamic value) {
+    if (value is Map<String, dynamic>) {
+      return value;
+    }
+    if (value is Map) {
+      return value.map((key, value) => MapEntry(key.toString(), value));
+    }
+    throw ServerException(message: 'Unexpected item format', code: null);
   }
 }

@@ -32,6 +32,8 @@ import 'package:geraye_healthcare_mobile/data/datasources/message_remote_datasou
     as _i1006;
 import 'package:geraye_healthcare_mobile/data/datasources/settings_local_datasource.dart'
     as _i331;
+import 'package:geraye_healthcare_mobile/data/datasources/settings_remote_datasource.dart'
+    as _i932;
 import 'package:geraye_healthcare_mobile/data/datasources/user_local_datasource.dart'
     as _i701;
 import 'package:geraye_healthcare_mobile/data/datasources/user_remote_datasource.dart'
@@ -130,8 +132,13 @@ extension GetItInjectableX on _i174.GetIt {
               gh<_i610.DatabaseService>(),
               gh<_i359.SyncService>(),
             ));
+    gh.lazySingleton<_i932.SettingsRemoteDataSource>(
+        () => _i932.SettingsRemoteDataSourceImpl(gh<_i562.DioClient>()));
     gh.lazySingleton<_i644.SettingsRepository>(() =>
-        _i304.SettingsRepositoryImpl(gh<_i331.SettingsLocalDataSource>()));
+        _i304.SettingsRepositoryImpl(
+          gh<_i331.SettingsLocalDataSource>(),
+          gh<_i932.SettingsRemoteDataSource>(),
+        ));
     gh.singleton<_i540.BackgroundSyncService>(() => _i540.BackgroundSyncService(
           gh<_i359.SyncService>(),
           gh<_i895.Connectivity>(),

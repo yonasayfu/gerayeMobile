@@ -6,6 +6,9 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:injectable/injectable.dart';
 
+import '../constants/api_endpoints.dart';
+import '../di/injection.dart';
+import '../network/dio_client.dart';
 import '../storage/local_storage_service.dart';
 
 // Top-level function for background message handling
@@ -165,6 +168,7 @@ class NotificationService {
         await _localStorage.setString(_fcmTokenKey, token);
         _tokenStreamController.add(token);
         print('FCM Token: $token');
+        await _syncTokenWithServer(token);
       }
 
       // Listen for token refresh
@@ -172,6 +176,7 @@ class NotificationService {
         await _localStorage.setString(_fcmTokenKey, token);
         _tokenStreamController.add(token);
         print('FCM Token refreshed: $token');
+        await _syncTokenWithServer(token);
       });
     } catch (e) {
       print('Error getting FCM token: $e');
@@ -340,12 +345,46 @@ class NotificationService {
     );
   }
 
+  Future<void> _syncTokenWithServer(String token) async {
+    try {
+      final dioClient = getIt<DioClient>();
+      await dioClient.post(
+        ApiEndpoints.pushTokens,
+        data: {
+          'token': token,
+          'platform': Platform.isIOS
+              ? 'ios'
+              : Platform.isAndroid
+                  ? 'android'
+                  : 'unknown',
+        },
+      );
+    } catch (e) {
+      print('Failed to sync push token: $e');
+    }
+  }
+
   Future<void> cancelNotification(int id) async {
     await _localNotifications.cancel(id);
   }
 
   Future<void> cancelAllNotifications() async {
     await _localNotifications.cancelAll();
+  }
+
+  Future<void> unregisterToken() async {
+    final token = await getFCMToken();
+    if (token == null) return;
+
+    try {
+      final dioClient = getIt<DioClient>();
+      await dioClient.delete(
+        ApiEndpoints.pushTokens,
+        data: {'token': token},
+      );
+    } catch (e) {
+      print('Failed to unregister push token: $e');
+    }
   }
 
   void dispose() {
@@ -360,6 +399,7 @@ class NotificationPayload {
   final String body;
   final Map<String, dynamic> data;
   final DateTime receivedAt;
+  final DateTime? readAt;
 
   NotificationPayload({
     required this.id,
@@ -367,7 +407,21 @@ class NotificationPayload {
     required this.body,
     required this.data,
     required this.receivedAt,
+    this.readAt,
   });
+
+  NotificationPayload copyWith({
+    DateTime? readAt,
+  }) {
+    return NotificationPayload(
+      id: id,
+      title: title,
+      body: body,
+      data: data,
+      receivedAt: receivedAt,
+      readAt: readAt ?? this.readAt,
+    );
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -376,6 +430,7 @@ class NotificationPayload {
       'body': body,
       'data': data,
       'receivedAt': receivedAt.toIso8601String(),
+      'readAt': readAt?.toIso8601String(),
     };
   }
 
@@ -386,6 +441,7 @@ class NotificationPayload {
       body: map['body'] ?? '',
       data: Map<String, dynamic>.from(map['data'] ?? {}),
       receivedAt: DateTime.parse(map['receivedAt']),
+      readAt: map['readAt'] != null ? DateTime.tryParse(map['readAt']) : null,
     );
   }
 }

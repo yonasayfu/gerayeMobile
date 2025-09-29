@@ -4,15 +4,15 @@ class ApiEndpoints {
   static const String baseUrl = 'http://localhost:8000/api/v1';
   
   // Authentication
-  static const String login = '/auth/login';
-  static const String register = '/auth/register';
-  static const String logout = '/auth/logout';
-  static const String refresh = '/auth/refresh';
-  static const String forgotPassword = '/auth/forgot-password';
-  static const String resetPassword = '/auth/reset-password';
-  static const String user = '/auth/user';
-  static const String tokens = '/auth/tokens';
-  static const String revokeToken = '/auth/tokens/{token}';
+  static const String login = '/login';
+  static const String register = '/register';
+  static const String logout = '/logout';
+  static const String refresh = '/token/refresh';
+  static const String forgotPassword = '/forgot-password';
+  static const String resetPassword = '/reset-password';
+  static const String user = '/me';
+  static const String tokens = '/tokens';
+  static const String revokeToken = '/tokens/{token}';
   
   // User Management
   static const String users = '/users';
@@ -63,6 +63,7 @@ class ApiEndpoints {
   static const String updateNotificationPreferences = '/notifications/preferences';
   static const String unreadNotificationCount = '/notifications/unread/count';
   static const String notificationStats = '/notifications/stats';
+  static const String pushTokens = '/push-tokens';
 
   // Messages & Conversations
   static const String conversations = '/conversations';

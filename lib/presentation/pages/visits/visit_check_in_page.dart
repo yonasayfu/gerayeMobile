@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/analytics/analytics_service.dart';
+import '../../../core/di/injection.dart';
+import '../../../core/sync/background_sync_service.dart';
+import '../../../core/sync/sync_service.dart';
+import '../../../data/repositories/healthcare_repository.dart';
+
 import '../../../core/constants/app_constants.dart';
 
 class VisitCheckInPage extends ConsumerStatefulWidget {
@@ -219,21 +225,57 @@ class _VisitCheckInPageState extends ConsumerState<VisitCheckInPage> {
 
     try {
       final checkInData = {
-        'check_in_time': DateTime.now().toIso8601String(),
+        // Server expects latitude/longitude and optional timestamp
+        'latitude': 0.0,
+        'longitude': 0.0,
+        'timestamp': DateTime.now().toIso8601String(),
+        // Additional client-side fields (ignored by server but kept locally)
         'check_in_location': _currentLocation,
         'check_in_notes': _notesController.text.isEmpty ? null : _notesController.text,
       };
 
-      // Perform check-in API call
-      // await ref.read(visitProvider.notifier).checkInVisit(widget.visitId, checkInData);
+      // Try online first via repository
+      final repo = getIt<HealthcareRepository>();
+      final analytics = getIt<AnalyticsService>();
+      final visitId = int.tryParse(widget.visitId) ?? 0;
+      final result = await repo.checkInVisit(visitId, checkInData);
+
+      await result.fold(
+        (failure) async {
+          // Fallback to offline queue
+          final queue = getIt<OfflineQueueManager>();
+          await queue.queueOfflineOperation(
+            'visit_actions',
+            SyncOperation.create,
+            {
+              'id': visitId,
+              'action': 'check_in',
+              ...checkInData,
+            },
+          );
+          analytics.logEvent('visit_check_in_queued', params: {'visit_id': visitId});
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('No connection. Check-in queued for sync.'),
+              ),
+            );
+          }
+        },
+        (visit) async {
+          analytics.logEvent('visit_check_in', params: {'visit_id': visitId});
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Successfully checked in!'),
+                backgroundColor: Colors.green,
+              ),
+            );
+          }
+        },
+      );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Successfully checked in!'),
-            backgroundColor: Colors.green,
-          ),
-        );
         Navigator.pop(context);
       }
     } catch (e) {

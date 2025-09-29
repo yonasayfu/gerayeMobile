@@ -6,15 +6,8 @@ import 'package:hive/hive.dart';
 import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../analytics/analytics_service.dart';
 import '../constants/app_constants.dart';
-import '../database/database_service.dart';
-import '../network/dio_client.dart';
-import '../notifications/notification_service.dart';
-import '../storage/secure_storage_service.dart';
-import '../storage/local_storage_service.dart';
-import '../sync/background_sync_service.dart';
-import '../sync/sync_service.dart';
-import '../../data/datasources/healthcare_api_service.dart';
 
 part 'injection.config.dart';
 
@@ -86,4 +79,7 @@ abstract class RegisterModule {
 
   @lazySingleton
   Connectivity get connectivity => Connectivity();
+
+  @lazySingleton
+  AnalyticsService get analyticsService => AnalyticsService();
 }

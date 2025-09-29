@@ -219,6 +219,8 @@ class SettingsPage extends ConsumerWidget {
       value: settings.isNotificationsEnabled,
       onChanged: (value) => ref.read(settingsProvider.notifier).updateNotificationSettings(
         isNotificationsEnabled: value,
+        isPushNotificationsEnabled: value ? settings.isPushNotificationsEnabled : false,
+        isEmailNotificationsEnabled: value ? settings.isEmailNotificationsEnabled : false,
       ),
     );
   }

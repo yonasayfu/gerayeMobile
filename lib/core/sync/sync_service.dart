@@ -227,6 +227,21 @@ class SyncService {
       case 'conversations':
         await _dioClient.post('/conversations', data: data);
         break;
+      case 'visit_actions':
+        final id = data['id'];
+        final action = (data['action'] as String?) ?? '';
+        if (id == null || action.isEmpty) return;
+        final payload = {
+          'latitude': data['latitude'] ?? 0.0,
+          'longitude': data['longitude'] ?? 0.0,
+          if (data['timestamp'] != null) 'timestamp': data['timestamp'],
+        };
+        if (action == 'check_in') {
+          await _dioClient.post('/visit-services/$id/check-in', data: payload);
+        } else if (action == 'check_out') {
+          await _dioClient.post('/visit-services/$id/check-out', data: payload);
+        }
+        break;
     }
   }
 
@@ -271,17 +286,35 @@ class SyncService {
         queryParameters: timestamp != null ? {'since': timestamp} : null,
       );
 
-      if (response.data['success'] == true) {
-        final changes = response.data['data'] as Map<String, dynamic>;
-        await _applyServerChanges(changes);
-        return true;
+      if (response.statusCode != null && response.statusCode! >= 400) {
+        return false;
       }
 
-      return false;
+      final body = _mapOrNull(response.data);
+      if (body == null) {
+        return false;
+      }
+
+      final rawChanges = body['data'] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(body['data'] as Map)
+          : body;
+
+      await _applyServerChanges(rawChanges);
+      return true;
     } catch (e) {
       print('Error downloading server changes: $e');
       return false;
     }
+  }
+
+  Map<String, dynamic>? _mapOrNull(dynamic value) {
+    if (value is Map<String, dynamic>) {
+      return value;
+    }
+    if (value is Map) {
+      return value.map((key, value) => MapEntry(key.toString(), value));
+    }
+    return null;
   }
 
   Future<void> _applyServerChanges(Map<String, dynamic> changes) async {

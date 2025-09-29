@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../data/models/visit_service_model.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/database/database_service.dart';
+import '../../../core/di/injection.dart';
 
 class VisitCard extends StatelessWidget {
   final VisitServiceModel visit;
@@ -92,6 +94,30 @@ class VisitCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       _buildStatusChip(context),
+                      // Pending sync indicator for offline actions
+                      FutureBuilder<List<Map<String, dynamic>>>(
+                        future: getIt<DatabaseService>().query(
+                          'sync_queue',
+                          where: 'table_name = ? AND record_id = ?',
+                          whereArgs: ['visit_actions', visit.id],
+                          limit: 1,
+                        ),
+                        builder: (context, snapshot) {
+                          final hasPending = (snapshot.data?.isNotEmpty ?? false);
+                          if (!hasPending) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: const [
+                                Icon(Icons.sync, size: 14, color: Colors.orange),
+                                SizedBox(width: 4),
+                                Text('Pending sync', style: TextStyle(fontSize: 10, color: Colors.orange)),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
                       if (visit.isHighPriority || visit.isUrgent || visit.isEmergency) ...[
                         const SizedBox(height: 4),
                         _buildPriorityChip(context),

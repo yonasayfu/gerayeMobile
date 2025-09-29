@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'module_access.dart';
+
 class User extends Equatable {
   final int id;
   final String name;
@@ -10,6 +12,9 @@ class User extends Equatable {
   final DateTime createdAt;
   final DateTime updatedAt;
   final Staff? staff;
+  final List<String> roles;
+  final List<String> permissions;
+  final List<ModuleAccess> modules;
 
   const User({
     required this.id,
@@ -21,6 +26,9 @@ class User extends Equatable {
     required this.createdAt,
     required this.updatedAt,
     this.staff,
+    this.roles = const [],
+    this.permissions = const [],
+    this.modules = const [],
   });
 
   @override
@@ -34,11 +42,17 @@ class User extends Equatable {
         createdAt,
         updatedAt,
         staff,
+        roles,
+        permissions,
+        modules,
       ];
 
   bool get isEmailVerified => emailVerifiedAt != null;
   bool get hasProfilePhoto => profilePhotoUrl != null || profilePhotoPath != null;
   bool get isStaff => staff != null;
+
+  bool hasRole(String role) => roles.contains(role);
+  bool can(String permission) => permissions.contains(permission);
 
   String get displayName => name;
   String get initials {
@@ -62,6 +76,9 @@ class User extends Equatable {
     DateTime? createdAt,
     DateTime? updatedAt,
     Staff? staff,
+    List<String>? roles,
+    List<String>? permissions,
+    List<ModuleAccess>? modules,
   }) {
     return User(
       id: id ?? this.id,
@@ -73,6 +90,9 @@ class User extends Equatable {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       staff: staff ?? this.staff,
+      roles: roles ?? this.roles,
+      permissions: permissions ?? this.permissions,
+      modules: modules ?? this.modules,
     );
   }
 }

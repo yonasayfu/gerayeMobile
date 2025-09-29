@@ -29,6 +29,7 @@ abstract class HealthcareApiService {
   @GET('/patients/{id}')
   Future<ApiResponse<PatientModel>> getPatient(@Path('id') int id);
 
+
   @POST('/patients')
   Future<ApiResponse<PatientModel>> createPatient(@Body() Map<String, dynamic> patient);
 
@@ -258,6 +259,7 @@ abstract class HealthcareApiService {
 
   @POST('/push-tokens')
   Future<ApiResponse<String>> registerPushToken(@Body() Map<String, dynamic> tokenData);
+
 
   // File Upload APIs
   @POST('/documents')
