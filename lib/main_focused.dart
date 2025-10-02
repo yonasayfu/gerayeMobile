@@ -25,7 +25,7 @@ class GerayeHealthcareApp extends StatelessWidget {
           backgroundColor: Colors.transparent,
           foregroundColor: Color(0xFF2E7D32),
         ),
-        cardTheme: const CardTheme(
+        cardTheme: const CardThemeData(
           elevation: 2,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(12)),
@@ -60,7 +60,7 @@ class GerayeHealthcareApp extends StatelessWidget {
           centerTitle: true,
           backgroundColor: Colors.transparent,
         ),
-        cardTheme: const CardTheme(
+        cardTheme: const CardThemeData(
           elevation: 2,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(12)),
@@ -128,6 +128,172 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    final List<Widget> columnChildren = [
+      const SizedBox(height: 40),
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: theme.colorScheme.primary.withOpacity(0.2),
+              blurRadius: 20,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Icon(
+          Icons.local_hospital,
+          size: 60,
+          color: theme.colorScheme.primary,
+        ),
+      ),
+      const SizedBox(height: 24),
+      Text(
+        'Geraye Healthcare',
+        style: theme.textTheme.headlineMedium?.copyWith(
+          fontWeight: FontWeight.bold,
+          color: theme.colorScheme.primary,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        _isRegistering ? 'Create your account' : 'Welcome back',
+        style: theme.textTheme.bodyLarge?.copyWith(
+          color: Colors.grey[600],
+        ),
+      ),
+      const SizedBox(height: 40),
+    ];
+
+    if (!_isRegistering) {
+      columnChildren.addAll([
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: () => widget.onLogin('guest'),
+            icon: const Icon(Icons.person_outline),
+            label: const Text('Continue as Guest'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.grey[100],
+              foregroundColor: Colors.grey[700],
+              padding: const EdgeInsets.symmetric(vertical: 16),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Row(
+          children: [
+            Expanded(child: Divider()),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text('OR'),
+            ),
+            Expanded(child: Divider()),
+          ],
+        ),
+        const SizedBox(height: 16),
+      ]);
+    }
+
+    if (_isRegistering) {
+      columnChildren.addAll([
+        TextField(
+          decoration: const InputDecoration(
+            labelText: 'Full Name',
+            prefixIcon: Icon(Icons.person),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          decoration: const InputDecoration(
+            labelText: 'Phone Number',
+            prefixIcon: Icon(Icons.phone),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 16),
+      ]);
+    }
+
+    columnChildren.addAll([
+      TextField(
+        controller: _emailController,
+        decoration: const InputDecoration(
+          labelText: 'Email',
+          prefixIcon: Icon(Icons.email),
+          border: OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 16),
+      TextField(
+        controller: _passwordController,
+        obscureText: true,
+        decoration: const InputDecoration(
+          labelText: 'Password',
+          prefixIcon: Icon(Icons.lock),
+          border: OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 24),
+      SizedBox(
+        width: double.infinity,
+        child: ElevatedButton(
+          onPressed: _handleAuth,
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+          ),
+          child: Text(_isRegistering ? 'Register' : 'Login'),
+        ),
+      ),
+      const SizedBox(height: 16),
+      TextButton(
+        onPressed: () => setState(() => _isRegistering = !_isRegistering),
+        child: Text(
+          _isRegistering
+              ? 'Already have an account? Login'
+              : "Don't have an account? Register",
+        ),
+      ),
+      const SizedBox(height: 32),
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.grey.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.grey.withOpacity(0.3)),
+        ),
+        child: Column(
+          children: [
+            Text(
+              'Quick Demo Login:',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                _buildDemoButton(context, 'Patient', Icons.person,
+                    () => widget.onLogin('patient')),
+                _buildDemoButton(context, 'Doctor', Icons.medical_services,
+                    () => widget.onLogin('doctor')),
+                _buildDemoButton(context, 'Admin', Icons.admin_panel_settings,
+                    () => widget.onLogin('admin')),
+              ],
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 40),
+    ]);
+
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
@@ -135,7 +301,7 @@ class _LoginPageState extends State<LoginPage> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Theme.of(context).colorScheme.primary.withOpacity(0.1),
+              theme.colorScheme.primary.withOpacity(0.1),
               Colors.white,
             ],
           ),
@@ -145,169 +311,8 @@ class _LoginPageState extends State<LoginPage> {
             padding: const EdgeInsets.all(24.0),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const SizedBox(height: 40),
-                // Logo and Title
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.local_hospital,
-                    size: 60,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'Geraye Healthcare',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _isRegistering ? 'Create your account' : 'Welcome back',
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Colors.grey[600],
-                  ),
-                ),
-                const SizedBox(height: 40),
-
-              // Guest Access Button
-              if (!_isRegistering) ...[
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => widget.onLogin('guest'),
-                    icon: const Icon(Icons.person_outline),
-                    label: const Text('Continue as Guest'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.grey[100],
-                      foregroundColor: Colors.grey[700],
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Row(
-                  children: [
-                    Expanded(child: Divider()),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: Text('OR'),
-                    ),
-                    Expanded(child: Divider()),
-                  ],
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              // Login/Register Form
-              if (_isRegistering) ...[
-                TextField(
-                  decoration: const InputDecoration(
-                    labelText: 'Full Name',
-                    prefixIcon: Icon(Icons.person),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  decoration: const InputDecoration(
-                    labelText: 'Phone Number',
-                    prefixIcon: Icon(Icons.phone),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              TextField(
-                controller: _emailController,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: Icon(Icons.email),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Password',
-                  prefixIcon: Icon(Icons.lock),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Login/Register Button
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => _handleAuth(),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                  child: Text(_isRegistering ? 'Register' : 'Login'),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Switch between Login/Register
-              TextButton(
-                onPressed: () => setState(() => _isRegistering = !_isRegistering),
-                child: Text(
-                  _isRegistering 
-                    ? 'Already have an account? Login'
-                    : 'Don\'t have an account? Register',
-                ),
-              ),
-
-              // Quick Login for Demo
-              const SizedBox(height: 32),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.grey.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey.withOpacity(0.3)),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      'Quick Demo Login:',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      children: [
-                        _buildDemoButton(context, 'Patient', Icons.person, () => widget.onLogin('patient')),
-                        _buildDemoButton(context, 'Doctor', Icons.medical_services, () => widget.onLogin('doctor')),
-                        _buildDemoButton(context, 'Admin', Icons.admin_panel_settings, () => widget.onLogin('admin')),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 40),
-            ],
+              children: columnChildren,
+            ),
           ),
         ),
       ),

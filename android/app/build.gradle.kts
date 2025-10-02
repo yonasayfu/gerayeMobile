@@ -6,9 +6,9 @@ plugins {
 }
 
 android {
-    namespace = "com.laravelboilerplate.laravel_boilerplate_mobile"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    namespace = "com.gerayehealthcare.mobile"
+    compileSdk = 36  // Required by Flutter plugins (backward compatible)
+    ndkVersion = "27.0.12077973"  // Explicitly set NDK version
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -20,14 +20,11 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.laravelboilerplate.laravel_boilerplate_mobile"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        applicationId = "com.gerayehealthcare.mobile"
+        minSdk = flutter.minSdkVersion  // Minimum supported: Android 5.0 (Lollipop)
+        targetSdk = 35  // Target stable API 35
+        versionCode = 1  // From pubspec.yaml: version: 1.0.0+1
+        versionName = "1.0.0"
     }
 
     buildTypes {

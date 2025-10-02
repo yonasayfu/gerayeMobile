@@ -8,6 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../analytics/analytics_service.dart';
 import '../constants/app_constants.dart';
+import '../network/dio_client.dart';
+import '../storage/local_storage_service.dart';
+import '../storage/secure_storage_service.dart';
+import '../../data/datasources/healthcare_api_service.dart';
 
 part 'injection.config.dart';
 
@@ -22,14 +26,7 @@ abstract class RegisterModule {
   Future<SharedPreferences> get prefs => SharedPreferences.getInstance();
 
   @lazySingleton
-  FlutterSecureStorage get secureStorage => const FlutterSecureStorage(
-        aOptions: AndroidOptions(
-          encryptedSharedPreferences: true,
-        ),
-        iOptions: IOSOptions(
-          accessibility: IOSAccessibility.first_unlock_this_device,
-        ),
-      );
+  FlutterSecureStorage get secureStorage => const FlutterSecureStorage();
 
   @lazySingleton
   Dio get dio {

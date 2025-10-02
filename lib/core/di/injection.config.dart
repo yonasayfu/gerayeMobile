@@ -11,10 +11,14 @@
 import 'package:connectivity_plus/connectivity_plus.dart' as _i895;
 import 'package:dio/dio.dart' as _i361;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart' as _i558;
+import 'package:geraye_healthcare_mobile/core/analytics/analytics_service.dart'
+    as _i665;
 import 'package:geraye_healthcare_mobile/core/database/database_service.dart'
     as _i610;
 import 'package:geraye_healthcare_mobile/core/di/injection.dart' as _i73;
 import 'package:geraye_healthcare_mobile/core/network/dio_client.dart' as _i562;
+import 'package:geraye_healthcare_mobile/core/network/network_info.dart'
+    as _i542;
 import 'package:geraye_healthcare_mobile/core/notifications/notification_service.dart'
     as _i279;
 import 'package:geraye_healthcare_mobile/core/storage/local_storage_service.dart'
@@ -33,7 +37,7 @@ import 'package:geraye_healthcare_mobile/data/datasources/message_remote_datasou
 import 'package:geraye_healthcare_mobile/data/datasources/settings_local_datasource.dart'
     as _i331;
 import 'package:geraye_healthcare_mobile/data/datasources/settings_remote_datasource.dart'
-    as _i932;
+    as _i23;
 import 'package:geraye_healthcare_mobile/data/datasources/user_local_datasource.dart'
     as _i701;
 import 'package:geraye_healthcare_mobile/data/datasources/user_remote_datasource.dart'
@@ -89,14 +93,18 @@ extension GetItInjectableX on _i174.GetIt {
         () => registerModule.secureStorage);
     gh.lazySingleton<_i361.Dio>(() => registerModule.dio);
     gh.lazySingleton<_i895.Connectivity>(() => registerModule.connectivity);
+    gh.lazySingleton<_i665.AnalyticsService>(
+        () => registerModule.analyticsService);
     gh.lazySingleton<_i365.LocalStorageService>(() =>
         registerModule.localStorageService(gh<_i460.SharedPreferences>()));
+    gh.lazySingleton<_i542.NetworkInfo>(
+        () => _i542.NetworkInfoImpl(gh<_i895.Connectivity>()));
     gh.lazySingleton<_i62.HealthcareApiService>(
         () => registerModule.healthcareApiService(gh<_i361.Dio>()));
     gh.lazySingleton<_i408.HealthcareRepository>(
         () => _i408.HealthcareRepositoryImpl(
               gh<_i62.HealthcareApiService>(),
-              gh<InvalidType>(),
+              gh<_i542.NetworkInfo>(),
             ));
     gh.lazySingleton<_i824.SecureStorageService>(() =>
         registerModule.secureStorageService(gh<_i558.FlutterSecureStorage>()));
@@ -123,6 +131,8 @@ extension GetItInjectableX on _i174.GetIt {
         ));
     gh.lazySingleton<_i83.AuthRemoteDataSource>(
         () => _i83.AuthRemoteDataSourceImpl(gh<_i562.DioClient>()));
+    gh.lazySingleton<_i23.SettingsRemoteDataSource>(
+        () => _i23.SettingsRemoteDataSourceImpl(gh<_i562.DioClient>()));
     gh.lazySingleton<_i1006.MessageRemoteDataSource>(
         () => _i1006.MessageRemoteDataSourceImpl(gh<_i562.DioClient>()));
     gh.lazySingleton<_i1066.UserRemoteDataSource>(
@@ -132,13 +142,6 @@ extension GetItInjectableX on _i174.GetIt {
               gh<_i610.DatabaseService>(),
               gh<_i359.SyncService>(),
             ));
-    gh.lazySingleton<_i932.SettingsRemoteDataSource>(
-        () => _i932.SettingsRemoteDataSourceImpl(gh<_i562.DioClient>()));
-    gh.lazySingleton<_i644.SettingsRepository>(() =>
-        _i304.SettingsRepositoryImpl(
-          gh<_i331.SettingsLocalDataSource>(),
-          gh<_i932.SettingsRemoteDataSource>(),
-        ));
     gh.singleton<_i540.BackgroundSyncService>(() => _i540.BackgroundSyncService(
           gh<_i359.SyncService>(),
           gh<_i895.Connectivity>(),
@@ -154,6 +157,11 @@ extension GetItInjectableX on _i174.GetIt {
           gh<_i83.AuthRemoteDataSource>(),
           gh<_i824.SecureStorageService>(),
         ));
+    gh.lazySingleton<_i644.SettingsRepository>(
+        () => _i304.SettingsRepositoryImpl(
+              gh<_i331.SettingsLocalDataSource>(),
+              gh<_i23.SettingsRemoteDataSource>(),
+            ));
     gh.factory<_i686.GetSettingsUseCase>(
         () => _i686.GetSettingsUseCase(gh<_i644.SettingsRepository>()));
     gh.factory<_i686.SaveSettingsUseCase>(

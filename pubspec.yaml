@@ -1,56 +1,116 @@
 name: geraye_healthcare_mobile
-description: A comprehensive healthcare management mobile application for Geraye Healthcare.
+description: "Geraye Healthcare Mobile App - Comprehensive healthcare management platform"
 publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: ^3.9.0
 
 dependencies:
   flutter:
     sdk: flutter
 
+  # UI & Icons
+  cupertino_icons: ^1.0.8
+
   # State Management
   flutter_riverpod: ^2.4.9
+  riverpod_annotation: ^2.3.3
 
-  # UI Components
-  cupertino_icons: ^1.0.2
+  # Navigation
+  go_router: ^12.1.3
 
-  # HTTP & Networking
+  # HTTP & API
   dio: ^5.4.0
   retrofit: ^4.0.3
   json_annotation: ^4.8.1
 
-  # Functional Programming
+  # Local Storage
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  flutter_secure_storage: ^9.0.0
+  shared_preferences: ^2.2.2
+  sqflite: ^2.3.0
+  path: ^1.8.3
+
+  # Authentication & Security
+  local_auth: ^2.1.7
+  crypto: ^3.0.3
+
+  # Real-time & WebSocket
+  web_socket_channel: ^2.4.0
+
+  # File Handling
+  image_picker: ^1.0.4
+  file_picker: ^6.1.1
+  path_provider: ^2.1.2
+
+  # Notifications
+  firebase_core: ^2.24.2
+  firebase_messaging: ^14.7.10
+  flutter_local_notifications: ^16.3.2
+
+  # Utils
+  intl: ^0.19.0
+  uuid: ^4.2.1
+  equatable: ^2.0.5
   dartz: ^0.10.1
+
+  # Connectivity & Background Sync
+  connectivity_plus: ^5.0.2
+  workmanager: ^0.5.2
 
   # Dependency Injection
   get_it: ^7.6.4
   injectable: ^2.3.2
 
-  # Local Storage
-  shared_preferences: ^2.2.2
-  hive: ^2.2.3
-  hive_flutter: ^1.1.0
+  # Logging & Analytics
+  logger: ^2.0.2+1
 
-  # Utilities
-  equatable: ^2.0.5
-  connectivity_plus: ^5.0.2
-  intl: ^0.18.1
+  # UI Enhancements
+  cached_network_image: ^3.3.1
+  shimmer: ^3.0.0
+  lottie: ^2.7.0
+
+  # Healthcare-specific
+  geolocator: ^10.1.0
+  permission_handler: ^11.1.0
+  camera: ^0.10.5+5
+  qr_code_scanner: ^1.0.1
+  url_launcher: ^6.2.2
+
+  # Charts & Data Visualization
+  fl_chart: ^0.66.0
+  syncfusion_flutter_charts: ^24.1.41
+
+  # Calendar & Date Handling
+  table_calendar: ^3.0.9
+
+  # PDF & Document Handling
+  pdf: ^3.10.7
+  printing: ^5.11.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
+  # Linting & Code Quality
+  flutter_lints: ^5.0.0
+  very_good_analysis: ^5.1.0
+
   # Code Generation
   build_runner: ^2.4.7
-  retrofit_generator: ^8.0.6
+  riverpod_generator: ^2.3.9
+  retrofit_generator: ^8.0.4
   json_serializable: ^6.7.1
-  injectable_generator: ^2.4.1
   hive_generator: ^2.0.1
+  injectable_generator: ^2.4.1
 
-  # Linting
-  flutter_lints: ^3.0.1
+  # Testing
+  mockito: ^5.4.4
+  mocktail: ^1.0.2
+  integration_test:
+    sdk: flutter
 
 flutter:
   uses-material-design: true
