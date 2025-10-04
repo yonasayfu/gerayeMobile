@@ -73,7 +73,7 @@ final visitDetailProvider = FutureProvider.family.autoDispose<VisitServiceModel,
   }
 
   final result = await repository.getVisitService(visitId);
-  return result.fold(
+  return result.fold<VisitServiceModel>(
     (failure) => throw Exception(failure.message ?? 'Unable to load visit'),
     (visit) => visit,
   );

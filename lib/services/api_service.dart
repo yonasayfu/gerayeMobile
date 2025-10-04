@@ -3,14 +3,14 @@ import 'package:http/http.dart' as http;
 
 class ApiService {
   // Base URL - Change this to your actual backend URL
-  static const String baseUrl = 'https://your-backend-api.com/api/v1';
+  static final String baseUrl = ApiConfig.currentBaseUrl;
   
   // API Endpoints
-  static const String patientsEndpoint = '$baseUrl/patients';
-  static const String appointmentsEndpoint = '$baseUrl/appointments';
-  static const String staffEndpoint = '$baseUrl/staff';
-  static const String messagesEndpoint = '$baseUrl/messages';
-  static const String authEndpoint = '$baseUrl/auth';
+  static final String patientsEndpoint = '$baseUrl/patients';
+  static final String appointmentsEndpoint = '$baseUrl/appointments';
+  static final String staffEndpoint = '$baseUrl/staff';
+  static final String messagesEndpoint = '$baseUrl/messages';
+  static final String authEndpoint = '$baseUrl/auth';
   
   // Singleton pattern
   static final ApiService _instance = ApiService._internal();
@@ -293,7 +293,7 @@ class ApiResponse<T> {
 
 // Configuration for different environments
 class ApiConfig {
-  static const String development = 'http://localhost:3000/api/v1';
+  static const String development = 'http://10.0.2.2:8000/api/v1';
   static const String staging = 'https://staging-api.gerayehealthcare.com/api/v1';
   static const String production = 'https://api.gerayehealthcare.com/api/v1';
   

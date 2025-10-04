@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:injectable/injectable.dart';
 
 import '../constants/app_constants.dart';
 import '../errors/exceptions.dart';
@@ -25,24 +24,17 @@ class DioClient {
           handler.next(options);
         },
         onError: (error, handler) async {
-          // Handle 401 unauthorized - token expired
-          if (error.response?.statusCode == 401) {
-            await _handleUnauthorized();
-          }
+          // Note: We no longer auto-clear tokens on 401.
+          // Let the auth provider or repository layer decide whether to logout.
+          // This prevents accidental logouts on transient or non-critical 401s.
           handler.next(error);
         },
       ),
     );
   }
 
-  Future<void> _handleUnauthorized() async {
-    // Clear stored tokens
-    await _secureStorage.deleteToken();
-    await _secureStorage.deleteRefreshToken();
-    
-    // TODO: Navigate to login screen
-    // This will be implemented when we add navigation
-  }
+  // Removed _handleUnauthorized to prevent automatic token clearing.
+  // Token management should be handled explicitly by the auth layer.
 
   // GET request
   Future<Response<T>> get<T>(
@@ -203,8 +195,9 @@ class DioClient {
 
       case DioExceptionType.badResponse:
         final statusCode = e.response?.statusCode;
-        final message = _extractErrorMessage(e.response?.data) ?? 
-                        AppConstants.genericErrorMessage;
+        final extractedMessage = _extractErrorMessage(e.response?.data);
+        final message =
+            extractedMessage ?? AppConstants.genericErrorMessage;
         
         switch (statusCode) {
           case 400:
@@ -215,7 +208,8 @@ class DioClient {
             );
           case 401:
             return AuthException(
-              message: AppConstants.unauthorizedErrorMessage,
+              message: extractedMessage ??
+                  AppConstants.unauthorizedErrorMessage,
               code: statusCode,
             );
           case 403:
@@ -268,15 +262,16 @@ class DioClient {
 
   Map<String, List<String>>? _extractValidationErrors(dynamic data) {
     if (data is Map<String, dynamic> && data.containsKey('errors')) {
-      final errors = data['errors'] as Map<String, dynamic>?;
-      if (errors != null) {
+      final errors = data['errors'];
+      if (errors is Map) {
         return errors.map((key, value) {
+          final stringKey = key.toString();
           if (value is List) {
-            return MapEntry(key, value.cast<String>());
+            return MapEntry(stringKey, value.cast<String>());
           } else if (value is String) {
-            return MapEntry(key, [value]);
+            return MapEntry(stringKey, [value]);
           }
-          return MapEntry(key, [value.toString()]);
+          return MapEntry(stringKey, [value.toString()]);
         });
       }
     }

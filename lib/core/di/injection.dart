@@ -13,7 +13,7 @@ import '../storage/local_storage_service.dart';
 import '../storage/secure_storage_service.dart';
 import '../../data/datasources/healthcare_api_service.dart';
 
-part 'injection.config.dart';
+import 'injection.config.dart';
 
 final getIt = GetIt.instance;
 
@@ -72,7 +72,7 @@ abstract class RegisterModule {
 
   @lazySingleton
   HealthcareApiService healthcareApiService(Dio dio) =>
-      HealthcareApiService(dio, baseUrl: AppConstants.baseUrl);
+      HealthcareApiService(dio);
 
   @lazySingleton
   Connectivity get connectivity => Connectivity();

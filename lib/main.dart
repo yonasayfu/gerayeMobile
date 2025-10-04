@@ -10,6 +10,7 @@ import 'core/constants/app_constants.dart';
 import 'core/di/injection.dart';
 import 'core/router/app_router.dart';
 import 'core/notifications/notification_service.dart';
+import 'core/sync/background_sync_service.dart';
 
 // Background message handler
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -26,8 +27,12 @@ void main() async {
     DeviceOrientation.portraitDown,
   ]);
 
-  // Initialize Firebase
-  await Firebase.initializeApp();
+  // Initialize Firebase (non-fatal during development if not yet configured)
+  try {
+    await Firebase.initializeApp();
+  } catch (e, st) {
+    debugPrint('Firebase init failed (continuing without Firebase): $e\n$st');
+  }
 
   // Set up background message handler
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
@@ -38,8 +43,11 @@ void main() async {
   // Initialize dependency injection
   await configureDependencies();
 
+  // Initialize background sync (Workmanager)
+  await getIt<BackgroundSyncService>().initialize();
+
   // Initialize notification service
-  await NotificationService.initialize();
+  await getIt<NotificationService>().initialize();
 
   runApp(
     const ProviderScope(
@@ -89,7 +97,7 @@ class GerayeHealthcareApp extends ConsumerWidget {
             vertical: 16,
           ),
         ),
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           elevation: 2,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),

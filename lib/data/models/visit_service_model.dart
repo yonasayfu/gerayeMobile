@@ -1,5 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:equatable/equatable.dart';
+import 'patient_model.dart';
+import 'staff_model.dart';
 
 part 'visit_service_model.g.dart';
 
@@ -378,9 +380,6 @@ class VisitServiceModel extends Equatable {
       ];
 }
 
-// Forward declarations and related models
-class PatientModel {}
-class StaffModel {}
 
 @JsonSerializable()
 class ServiceModel extends Equatable {

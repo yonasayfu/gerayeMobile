@@ -33,10 +33,13 @@ import '../../presentation/pages/inventory/inventory_page.dart';
 import '../../presentation/pages/insurance/insurance_page.dart';
 import '../../presentation/pages/marketing/marketing_page.dart';
 import '../../presentation/pages/emergency/emergency_page.dart';
+import '../../presentation/pages/scanner/scanner_page.dart';
 import '../../presentation/providers/auth_provider.dart';
 import '../../presentation/providers/persona_provider.dart';
 import '../../domain/entities/module_access.dart';
 import '../../presentation/pages/auth/unsupported_role_page.dart';
+import '../../presentation/pages/users/users_page.dart';
+import '../../presentation/pages/users/user_detail_page.dart';
 import '../access/mobile_access_control.dart';
 
 // Route names for Healthcare App
@@ -50,6 +53,10 @@ class AppRoutes {
   static const String profile = '/profile';
   static const String settings = '/settings';
   static const String unsupportedRole = '/unsupported-role';
+
+  // Users
+  static const String users = '/users';
+  static const String userDetail = '/users/:id';
 
   // Healthcare Core Features
   static const String dashboard = '/dashboard';
@@ -106,6 +113,9 @@ class AppRoutes {
   static const String documents = '/documents';
   static const String documentViewer = '/documents/:id/view';
   static const String myInvoices = '/billing';
+
+  // Utilities
+  static const String scanner = '/scanner';
 }
 
 // Router provider
@@ -122,9 +132,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       final modules = authState.user?.modules ?? const [];
       final hasMobileAccess = persona != MobilePersona.unsupported;
       
+      print('🚦 ROUTER: location=${state.matchedLocation}, isAuth=$isAuthenticated, isLoading=$isLoading, persona=$persona');
+      
       // Show splash while loading
       if (isLoading) {
         return AppRoutes.splash;
+      }
+
+      // After loading, if not authenticated and on splash, go to login
+      if (!isAuthenticated && state.matchedLocation == AppRoutes.splash) {
+        return AppRoutes.login;
+      }
+
+      // If authenticated and on splash, go to home
+      if (isAuthenticated && state.matchedLocation == AppRoutes.splash) {
+        return AppRoutes.home;
       }
       
       // Define public routes (accessible without authentication)
@@ -183,6 +205,23 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.login,
         name: 'login',
         builder: (context, state) => const LoginPage(),
+      ),
+
+      // Users routes
+      GoRoute(
+        path: AppRoutes.users,
+        name: 'users',
+        builder: (context, state) => const UsersPage(),
+        routes: [
+          GoRoute(
+            path: ':id',
+            name: 'user-detail',
+            builder: (context, state) {
+              final id = state.pathParameters['id'] ?? '';
+              return UserDetailPage(userId: id);
+            },
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.register,
@@ -383,6 +422,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const AnalyticsPage(),
       ),
 
+      // Scanner route
+      GoRoute(
+        path: AppRoutes.scanner,
+        name: 'scanner',
+        builder: (context, state) => const ScannerPage(),
+      ),
+
       // Inventory route
       GoRoute(
         path: AppRoutes.inventory,
@@ -571,6 +617,14 @@ class AppNavigation {
     context.push(AppRoutes.messages);
   }
 
+  static void toUsers(BuildContext context) {
+    context.push(AppRoutes.users);
+  }
+
+  static void toUserDetail(BuildContext context, String userId) {
+    context.push('/users/$userId');
+  }
+
   static void toChat(BuildContext context, String userId, {String? userName}) {
     final uri = Uri(
       path: '/messages/chat/$userId',
@@ -614,6 +668,10 @@ class AppNavigation {
 
   static void toSettings(BuildContext context) {
     context.push(AppRoutes.settings);
+  }
+
+  static void toScanner(BuildContext context) {
+    context.push(AppRoutes.scanner);
   }
 
   // Utility

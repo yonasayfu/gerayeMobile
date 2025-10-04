@@ -149,8 +149,8 @@ class _PatientDetailsCard extends StatelessWidget {
             const SizedBox(height: 12),
             _ProfileRow(label: 'Patient ID', value: patient!.id.toString()),
             _ProfileRow(label: 'Status', value: patient!.status ?? 'Unknown'),
-            if (patient!.phone != null)
-              _ProfileRow(label: 'Phone', value: patient!.phone!),
+            if (patient!.phoneNumber != null)
+              _ProfileRow(label: 'Phone', value: patient!.phoneNumber!),
             if (patient!.city != null)
               _ProfileRow(label: 'City', value: patient!.city!),
           ],

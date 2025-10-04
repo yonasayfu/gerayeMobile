@@ -230,7 +230,6 @@ class Notification extends _$Notification {
   void dispose() {
     _notificationSubscription?.cancel();
     _tokenSubscription?.cancel();
-    super.dispose();
   }
 
   NotificationPayload _toPayload(NotificationModel model) {

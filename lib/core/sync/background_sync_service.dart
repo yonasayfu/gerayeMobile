@@ -6,39 +6,55 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 
 import '../database/database_service.dart';
 import '../di/injection.dart';
+import '../storage/secure_storage_service.dart';
 import 'sync_service.dart';
 
 @singleton
 class BackgroundSyncService {
   static const String _syncTaskName = 'background_sync_task';
   static const String _periodicSyncTaskName = 'periodic_sync_task';
-  
+  static const String _immediateSyncUniqueName = 'immediate_sync';
+
   final SyncService _syncService;
   final Connectivity _connectivity;
+  bool _isInitialized = false;
+
+  StreamSubscription<ConnectivityResult>? _connectivitySubscription;
 
   BackgroundSyncService(this._syncService, this._connectivity);
 
   Future<void> initialize() async {
+    if (_isInitialized) return;
+
     await Workmanager().initialize(
       callbackDispatcher,
       isInDebugMode: false, // Set to true for debugging
     );
 
-    // Listen to connectivity changes
-    _connectivity.onConnectivityChanged.listen(_onConnectivityChanged);
+    _connectivitySubscription =
+        _connectivity.onConnectivityChanged.listen(_onConnectivityChanged);
+    _isInitialized = true;
   }
 
-  void _onConnectivityChanged(ConnectivityResult result) {
+  void _onConnectivityChanged(ConnectivityResult result) async {
     if (result != ConnectivityResult.none) {
-      // Device came online, trigger sync
-      scheduleImmediateSync();
+      // Only trigger sync when authenticated
+      final token = await getIt<SecureStorageService>().getToken();
+      if (token != null && token.isNotEmpty) {
+        await scheduleImmediateSync();
+      }
     }
   }
 
   Future<void> scheduleImmediateSync() async {
+    // Do not schedule if not authenticated
+    final token = await getIt<SecureStorageService>().getToken();
+    if (token == null || token.isEmpty) return;
+
     await Workmanager().registerOneOffTask(
-      'immediate_sync_${DateTime.now().millisecondsSinceEpoch}',
+      _immediateSyncUniqueName,
       _syncTaskName,
+      existingWorkPolicy: ExistingWorkPolicy.replace,
       constraints: Constraints(
         networkType: NetworkType.connected,
         requiresBatteryNotLow: false,
@@ -50,9 +66,14 @@ class BackgroundSyncService {
   }
 
   Future<void> schedulePeriodicSync() async {
+    // Do not schedule if not authenticated
+    final token = await getIt<SecureStorageService>().getToken();
+    if (token == null || token.isEmpty) return;
+
     await Workmanager().registerPeriodicTask(
       'periodic_sync',
       _periodicSyncTaskName,
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
       frequency: const Duration(hours: 1), // Sync every hour
       constraints: Constraints(
         networkType: NetworkType.connected,
@@ -70,6 +91,11 @@ class BackgroundSyncService {
 
   Future<void> cancelPeriodicSync() async {
     await Workmanager().cancelByUniqueName('periodic_sync');
+  }
+
+  void dispose() {
+    _connectivitySubscription?.cancel();
+    _isInitialized = false;
   }
 }
 

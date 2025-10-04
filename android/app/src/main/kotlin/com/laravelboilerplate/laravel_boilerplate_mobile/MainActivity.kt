@@ -1,4 +1,4 @@
-package com.laravelboilerplate.laravel_boilerplate_mobile
+package com.gerayehealthcare.mobile
 
 import io.flutter.embedding.android.FlutterActivity
 

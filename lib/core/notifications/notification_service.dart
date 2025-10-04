@@ -18,13 +18,13 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   print('Handling a background message: ${message.messageId}');
   
   // Handle background notification
-  final notificationService = NotificationService._();
+  final notificationService = getIt<NotificationService>();
   await notificationService._handleBackgroundMessage(message);
 }
 
 @singleton
 class NotificationService {
-  final FirebaseMessaging _firebaseMessaging = FirebaseMessaging.instance;
+  FirebaseMessaging? _firebaseMessaging; // Lazily set after Firebase is initialized
   final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
   final LocalStorageService _localStorage;
 
@@ -63,23 +63,31 @@ class NotificationService {
 
   Future<void> initialize() async {
     try {
-      // Initialize Firebase
-      await Firebase.initializeApp();
+      // Initialize Firebase (if not already). If this fails, skip FCM setup but keep app running.
+      try {
+        if (Firebase.apps.isEmpty) {
+          await Firebase.initializeApp();
+        }
+      } catch (_) {
+        // Continue without Firebase
+      }
 
-      // Set background message handler
-      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+      // If Firebase is available, set up FCM
+      if (Firebase.apps.isNotEmpty) {
+        _firebaseMessaging = FirebaseMessaging.instance;
+        // Set background message handler
+        FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+      }
 
-      // Initialize local notifications
+      // Initialize local notifications regardless of Firebase availability
       await _initializeLocalNotifications();
 
-      // Request permissions
-      await _requestPermissions();
-
-      // Configure FCM
-      await _configureFCM();
-
-      // Get and store FCM token
-      await _getFCMToken();
+      // Request permissions and configure FCM only if FirebaseMessaging is available
+      if (_firebaseMessaging != null) {
+        await _requestPermissions();
+        await _configureFCM();
+        await _getFCMToken();
+      }
 
       print('NotificationService initialized successfully');
     } catch (e) {
@@ -118,8 +126,9 @@ class NotificationService {
   }
 
   Future<void> _requestPermissions() async {
+    if (_firebaseMessaging == null) return;
     // Request FCM permissions
-    final settings = await _firebaseMessaging.requestPermission(
+    final settings = await _firebaseMessaging!.requestPermission(
       alert: true,
       announcement: false,
       badge: true,
@@ -148,6 +157,7 @@ class NotificationService {
   }
 
   Future<void> _configureFCM() async {
+    if (_firebaseMessaging == null) return;
     // Configure foreground message handling
     FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
 
@@ -155,15 +165,20 @@ class NotificationService {
     FirebaseMessaging.onMessageOpenedApp.listen(_handleMessageOpenedApp);
 
     // Handle initial message if app was opened from notification
-    final initialMessage = await _firebaseMessaging.getInitialMessage();
-    if (initialMessage != null) {
-      _handleMessageOpenedApp(initialMessage);
+    final fcm = _firebaseMessaging; // use local var to avoid non-promo on fields
+    if (fcm != null) {
+      final initialMessage = await fcm.getInitialMessage();
+      if (initialMessage != null) {
+        _handleMessageOpenedApp(initialMessage);
+      }
     }
   }
 
   Future<void> _getFCMToken() async {
+    final fcm = _firebaseMessaging; // capture to local for null promotion
+    if (fcm == null) return;
     try {
-      final token = await _firebaseMessaging.getToken();
+      final token = await fcm.getToken();
       if (token != null) {
         await _localStorage.setString(_fcmTokenKey, token);
         _tokenStreamController.add(token);
@@ -172,7 +187,7 @@ class NotificationService {
       }
 
       // Listen for token refresh
-      _firebaseMessaging.onTokenRefresh.listen((token) async {
+      fcm.onTokenRefresh.listen((token) async {
         await _localStorage.setString(_fcmTokenKey, token);
         _tokenStreamController.add(token);
         print('FCM Token refreshed: $token');

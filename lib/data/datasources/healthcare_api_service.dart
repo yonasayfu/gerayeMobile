@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 import 'package:injectable/injectable.dart';
@@ -188,43 +189,43 @@ abstract class HealthcareApiService {
 
   // Analytics APIs
   @GET('/analytics/dashboard')
-  Future<ApiResponse<Map<String, dynamic>>> getDashboardAnalytics({
+  Future<ApiResponse<dynamic>> getDashboardAnalytics({
     @Query('period') String? period,
   });
 
   @GET('/analytics/patients')
-  Future<ApiResponse<Map<String, dynamic>>> getPatientAnalytics({
+  Future<ApiResponse<dynamic>> getPatientAnalytics({
     @Query('start_date') String? startDate,
     @Query('end_date') String? endDate,
   });
 
   @GET('/analytics/visits')
-  Future<ApiResponse<Map<String, dynamic>>> getVisitAnalytics({
+  Future<ApiResponse<dynamic>> getVisitAnalytics({
     @Query('start_date') String? startDate,
     @Query('end_date') String? endDate,
   });
 
   @GET('/analytics/revenue')
-  Future<ApiResponse<Map<String, dynamic>>> getRevenueAnalytics({
+  Future<ApiResponse<dynamic>> getRevenueAnalytics({
     @Query('start_date') String? startDate,
     @Query('end_date') String? endDate,
   });
 
   @GET('/analytics/staff')
-  Future<ApiResponse<Map<String, dynamic>>> getStaffAnalytics({
+  Future<ApiResponse<dynamic>> getStaffAnalytics({
     @Query('start_date') String? startDate,
     @Query('end_date') String? endDate,
   });
 
   // Bulk Operations APIs
   @POST('/bulk/patients')
-  Future<ApiResponse<Map<String, dynamic>>> bulkCreatePatients(@Body() Map<String, dynamic> data);
+  Future<ApiResponse<dynamic>> bulkCreatePatients(@Body() Map<String, dynamic> data);
 
   @PUT('/bulk/patients')
-  Future<ApiResponse<Map<String, dynamic>>> bulkUpdatePatients(@Body() Map<String, dynamic> data);
+  Future<ApiResponse<dynamic>> bulkUpdatePatients(@Body() Map<String, dynamic> data);
 
   @POST('/bulk/export')
-  Future<ApiResponse<Map<String, dynamic>>> bulkExport(@Body() Map<String, dynamic> exportData);
+  Future<ApiResponse<dynamic>> bulkExport(@Body() Map<String, dynamic> exportData);
 
   // Messaging APIs
   @GET('/messages/threads')
@@ -261,17 +262,5 @@ abstract class HealthcareApiService {
   Future<ApiResponse<String>> registerPushToken(@Body() Map<String, dynamic> tokenData);
 
 
-  // File Upload APIs
-  @POST('/documents')
-  @MultiPart()
-  Future<ApiResponse<dynamic>> uploadDocument(
-    @Part() File file,
-    @Part() String type,
-    @Part() String? description,
-    @Part() int? patientId,
-    @Part() int? visitServiceId,
-  );
-
-  @GET('/documents/{id}/download')
-  Future<Response> downloadDocument(@Path('id') int id);
+  // File Upload APIs (temporarily disabled in interface for build)
 }

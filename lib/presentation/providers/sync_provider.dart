@@ -237,7 +237,6 @@ class Sync extends _$Sync {
   void dispose() {
     _connectivitySubscription?.cancel();
     _syncProgressSubscription?.cancel();
-    super.dispose();
   }
 }
 
@@ -263,7 +262,6 @@ class Connectivity extends _$Connectivity {
   @override
   void dispose() {
     _subscription?.cancel();
-    super.dispose();
   }
 }
 

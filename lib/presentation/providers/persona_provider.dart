@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/access/mobile_access_control.dart';
+export '../../core/access/mobile_access_control.dart';
 import '../../core/analytics/analytics_service.dart';
 import '../../core/di/injection.dart';
 import '../../domain/entities/user.dart';

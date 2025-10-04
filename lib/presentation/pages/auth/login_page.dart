@@ -29,10 +29,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   Future<void> _handleLogin() async {
     if (_formKey.currentState?.validate() ?? false) {
+      // Check if already loading to prevent double submission
+      final currentState = ref.read(authProvider);
+      if (currentState.isLoading) return;
+
       await ref.read(authProvider.notifier).login(
         _emailController.text.trim(),
         _passwordController.text,
       );
+      if (!mounted) return;
+
+      // Fallback navigation if listener misses the state change
+      final state = ref.read(authProvider);
+      if (state.isAuthenticated) {
+        context.go(AppRoutes.home);
+      }
     }
   }
 
@@ -42,6 +53,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     
     // Listen to auth state changes
     ref.listen<AuthState>(authProvider, (previous, next) {
+      if (!mounted) return;
       if (next.isAuthenticated) {
         context.go(AppRoutes.home);
       } else if (next.error != null) {
@@ -60,7 +72,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           padding: const EdgeInsets.all(24.0),
           child: Form(
             key: _formKey,
-            child: Column(
+            child: SingleChildScrollView(
+              child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -186,6 +199,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }

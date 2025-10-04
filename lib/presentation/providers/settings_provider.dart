@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/di/injection.dart';
+import '../../core/analytics/analytics_service.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/usecases/settings_usecases.dart';
 

@@ -148,7 +148,7 @@ class UserModel extends User {
                 description: module['description']?.toString() ?? '',
                 accessLevel: module['access_level']?.toString() ?? 'view',
                 actions: module['actions'] is Map<String, dynamic>
-                    ? module['actions'].map<String, List<String>>(
+                    ? (module['actions'] as Map<String, dynamic>).map<String, List<String>>(
                         (key, value) => MapEntry(
                           key,
                           value is List

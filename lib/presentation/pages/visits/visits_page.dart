@@ -56,6 +56,10 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
         foregroundColor: theme.colorScheme.onPrimary,
         actions: [
           IconButton(
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: () => AppNavigation.toScanner(context),
+          ),
+          IconButton(
             icon: const Icon(Icons.filter_list),
             onPressed: _showFilterDialog,
           ),

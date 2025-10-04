@@ -1,7 +1,7 @@
 /// API endpoint constants
 class ApiEndpoints {
   // Base
-  static const String baseUrl = 'http://localhost:8000/api/v1';
+  static const String baseUrl = 'http://10.0.2.2:8000/api/v1';  // Android emulator
   
   // Authentication
   static const String login = '/login';
@@ -10,7 +10,7 @@ class ApiEndpoints {
   static const String refresh = '/token/refresh';
   static const String forgotPassword = '/forgot-password';
   static const String resetPassword = '/reset-password';
-  static const String user = '/me';
+  static const String user = '/user';
   static const String tokens = '/tokens';
   static const String revokeToken = '/tokens/{token}';
   

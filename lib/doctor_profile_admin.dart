@@ -2016,7 +2016,7 @@ class AdminSettingsPage extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Add New User'),
-        content: const Column(
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(decoration: InputDecoration(labelText: 'Full Name')),

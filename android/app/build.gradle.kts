@@ -8,15 +8,17 @@ plugins {
 android {
     namespace = "com.gerayehealthcare.mobile"
     compileSdk = 36  // Required by Flutter plugins (backward compatible)
-    ndkVersion = "27.0.12077973"  // Explicitly set NDK version
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        // Use Java 17 to match modern AGP/Flutter requirements and remove JDK 8 warnings
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
+        jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
     defaultConfig {
@@ -38,4 +40,14 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+}
+
+// Apply Google Services plugin only if the config file exists
+val googleServicesFile = file("google-services.json")
+if (googleServicesFile.exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }

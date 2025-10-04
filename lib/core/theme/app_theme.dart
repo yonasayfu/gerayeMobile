@@ -15,7 +15,7 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 1,
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         elevation: 2,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -63,7 +63,7 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 1,
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         elevation: 2,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -102,7 +102,7 @@ class AppTheme {
   // Healthcare-specific color palette
   static const Color primaryColor = Color(AppConstants.primaryColorValue);
   static const Color secondaryColor = Color(AppConstants.secondaryColorValue);
-  static const Color accentColor = Color(AppConstants.accentColorValue);
+  static const Color accentColor = secondaryColor;
   static const Color emergencyColor = Color(AppConstants.emergencyColorValue);
   
   // Status colors
@@ -119,7 +119,7 @@ class AppTheme {
   );
   
   static const LinearGradient emergencyGradient = LinearGradient(
-    colors: [emergencyColor, Colors.redAccent],
+    colors: [emergencyColor, Color(0xFFFF5252)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

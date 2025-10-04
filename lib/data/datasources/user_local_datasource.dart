@@ -98,8 +98,9 @@ class UserLocalDataSourceImpl implements UserLocalDataSource {
       final userId = await txn.insert('users', userMap);
 
       // Insert staff data if exists
-      if (user.staff != null) {
-        final staffMap = _staffModelToMap(user.staff!, userId);
+      if (user.staffModel != null || user.staff != null) {
+        final staffModel = user.staffModel ?? StaffModel.fromEntity(user.staff!);
+        final staffMap = _staffModelToMap(staffModel, userId);
         staffMap['sync_status'] = SyncStatus.pending.value;
         await txn.insert('staff', staffMap);
       }
@@ -122,8 +123,9 @@ class UserLocalDataSourceImpl implements UserLocalDataSource {
       await txn.update('users', userMap, where: 'id = ?', whereArgs: [user.id]);
 
       // Update or insert staff data
-      if (user.staff != null) {
-        final staffMap = _staffModelToMap(user.staff!, user.id);
+      if (user.staffModel != null || user.staff != null) {
+        final staffModel = user.staffModel ?? StaffModel.fromEntity(user.staff!);
+        final staffMap = _staffModelToMap(staffModel, user.id);
         staffMap['sync_status'] = SyncStatus.pending.value;
         staffMap['updated_at'] = DateTime.now().toIso8601String();
 

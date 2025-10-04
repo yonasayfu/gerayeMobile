@@ -4,10 +4,12 @@ import 'package:injectable/injectable.dart';
 import '../../core/errors/exceptions.dart';
 import '../../core/errors/failures.dart';
 import '../../core/sync/background_sync_service.dart';
+import '../../core/sync/sync_service.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/user_repository.dart';
 import '../datasources/user_local_datasource.dart';
 import '../datasources/user_remote_datasource.dart';
+import '../models/user_model.dart';
 
 @LazySingleton(as: UserRepository)
 class UserRepositoryImpl implements UserRepository {
@@ -131,7 +133,7 @@ class UserRepositoryImpl implements UserRepository {
       );
 
       // Update locally first (offline-first)
-      await _localDataSource.updateUser(updatedUser);
+      await _localDataSource.updateUser(UserModel.fromEntity(updatedUser));
 
       // If online, try to sync to server
       if (_connectivityService.isConnected) {
@@ -145,7 +147,7 @@ class UserRepositoryImpl implements UserRepository {
           await _offlineQueueManager.queueOfflineOperation(
             'users',
             SyncOperation.update,
-            updatedUser.toJson(),
+            UserModel.fromEntity(updatedUser).toJson(),
           );
         }
       } else {
@@ -153,7 +155,7 @@ class UserRepositoryImpl implements UserRepository {
         await _offlineQueueManager.queueOfflineOperation(
           'users',
           SyncOperation.update,
-          updatedUser.toJson(),
+          UserModel.fromEntity(updatedUser).toJson(),
         );
       }
 

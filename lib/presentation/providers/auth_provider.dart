@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/di/injection.dart';
+import '../../core/error/failures.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/usecases/auth_usecases.dart';
 import '../../core/notifications/notification_service.dart';
@@ -38,7 +39,7 @@ class AuthState {
 }
 
 // Auth provider
-@riverpod
+@Riverpod(keepAlive: true)
 class Auth extends _$Auth {
   late final CheckAuthStatusUseCase _checkAuthStatusUseCase;
   late final GetCurrentUserUseCase _getCurrentUserUseCase;
@@ -56,58 +57,35 @@ class Auth extends _$Auth {
     _logoutUseCase = getIt<LogoutUseCase>();
     _forgotPasswordUseCase = getIt<ForgotPasswordUseCase>();
 
-    _checkAuthStatus();
-    return const AuthState(isLoading: true);
-  }
+    // Check initial auth status when the provider is first created.
+    checkInitialAuthStatus();
 
-  Future<void> _checkAuthStatus() async {
-    try {
-      final isAuthenticated = await _checkAuthStatusUseCase();
-
-      if (isAuthenticated) {
-        final result = await _getCurrentUserUseCase();
-        result.fold(
-          (failure) => state = state.copyWith(
-            isAuthenticated: false,
-            isLoading: false,
-            error: failure.message,
-          ),
-          (user) => state = state.copyWith(
-            isAuthenticated: true,
-            isLoading: false,
-            user: user,
-          ),
-        );
-      } else {
-        state = state.copyWith(
-          isAuthenticated: false,
-          isLoading: false,
-        );
-      }
-    } catch (e) {
-      state = state.copyWith(
-        isAuthenticated: false,
-        isLoading: false,
-        error: e.toString(),
-      );
-    }
+    return const AuthState(isLoading: true); // Start in loading state
   }
 
   Future<void> login(String email, String password, {bool rememberMe = false}) async {
+    print('🔐 LOGIN: Starting login for $email');
     state = state.copyWith(isLoading: true, error: null);
 
     final result = await _loginUseCase(email, password, rememberMe: rememberMe);
 
     result.fold(
-      (failure) => state = state.copyWith(
-        isLoading: false,
-        error: failure.message,
-      ),
-      (user) => state = state.copyWith(
-        isAuthenticated: true,
-        isLoading: false,
-        user: user,
-      ),
+      (failure) {
+        print('❌ LOGIN: Failed - ${failure.message}');
+        state = state.copyWith(
+          isLoading: false,
+          error: failure.message,
+        );
+      },
+      (user) {
+        print('✅ LOGIN: Success - user: ${user.name}, roles: ${user.roles}');
+        state = state.copyWith(
+          isAuthenticated: true,
+          isLoading: false,
+          user: user,
+        );
+        print('✅ LOGIN: State updated - isAuthenticated: ${state.isAuthenticated}');
+      },
     );
   }
 
@@ -168,5 +146,26 @@ class Auth extends _$Auth {
 
   void clearError() {
     state = state.copyWith(error: null);
+  }
+
+  Future<void> checkInitialAuthStatus() async {
+    try {
+      final isAuthenticated = await _checkAuthStatusUseCase();
+      if (isAuthenticated) {
+        final userResult = await _getCurrentUserUseCase();
+        userResult.fold(
+          (failure) {
+            state = const AuthState(isAuthenticated: false, isLoading: false);
+          },
+          (user) {
+            state = AuthState(isAuthenticated: true, isLoading: false, user: user);
+          },
+        );
+      } else {
+        state = const AuthState(isAuthenticated: false, isLoading: false);
+      }
+    } catch (e) {
+      state = const AuthState(isAuthenticated: false, isLoading: false);
+    }
   }
 }

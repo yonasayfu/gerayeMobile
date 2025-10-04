@@ -93,8 +93,8 @@ class _VisitDetailContent extends StatelessWidget {
             title: 'Patient',
             children: [
               _SectionRow(label: 'Name', value: visit.patientName),
-              if (visit.patient!.phone != null)
-                _SectionRow(label: 'Phone', value: visit.patient!.phone!),
+              if (visit.patient!.phoneNumber != null)
+                _SectionRow(label: 'Phone', value: visit.patient!.phoneNumber!),
               if (visit.patient!.city != null)
                 _SectionRow(label: 'City', value: visit.patient!.city!),
             ],
