@@ -1,456 +1,553 @@
-# Geraye Healthcare Mobile – Deep Technical Handbook
+# Geraye Healthcare Mobile – Comprehensive Flutter Development Handbook
 
-This document is the canonical reference for understanding, maintaining, and extending the Geraye Healthcare mobile application. It is deliberately exhaustive: read it end-to-end to learn Flutter through the lens of this codebase, or jump to specific sections when you need a reminder.
-
----
-
-## 1. Purpose & Audience
-
-- **For teammates new to Flutter** – learn the framework by studying a production-grade app.
-- **For future-you** – use this handbook as the boilerplate manual before starting new healthcare or enterprise projects.
-- **For reviewers** – trace any feature from the UI down to the API call or offline queue.
-
-Each section links to concrete file paths so you can open the exact implementation in your editor.
+This handbook is designed to help you master Flutter development through the lens of the Geraye Healthcare mobile application. It provides a structured approach to understanding the architecture, Flutter patterns, and integration with the Laravel backend.
 
 ---
 
-## 2. Flutter Primer with Project References
+## 1. Project Overview
 
-### 2.1 Core Flutter Concepts (Beginner)
+### 1.1 Application Purpose
+The Geraye Healthcare Mobile App is a comprehensive healthcare management system designed for hospitals, clinics, and healthcare facilities. It provides role-based access for Patients, Doctors, Staff, and Administrators with complete CRUD operations and real-time communication.
 
-- **Widget Tree** – Every screen is composed of widgets. Start at `lib/main.dart` → `ProviderScope` → `GerayeApp`. Pages such as `lib/presentation/pages/patients/patients_page.dart` build nested widgets (Scaffold → ListView → custom cards).
-- **Stateless vs Stateful** – Most screens use Riverpod instead of Stateful widgets. When you do see a `StatefulWidget` (e.g., `visit_check_in_page.dart` for form state), look at `_VisitCheckInPageState` for local state variables.
-- **Layouts** – `Column`, `Row`, `Expanded`, `Flexible`, `SizedBox`, `Padding`, and `Card` are everywhere. Inspect `lib/presentation/widgets/healthcare/visit_card.dart` for a real-world layout.
-- **Hot Reload / Restart** – Run `flutter run`, press `r` in the terminal for hot reload (UI only) or `R` for hot restart (full widget tree rebuild). Configuration is documented in Section 21.
+### 1.2 Technology Stack
+- **Framework**: Flutter (Dart)
+- **State Management**: Riverpod
+- **Navigation**: go_router
+- **Networking**: Dio + Retrofit
+- **Dependency Injection**: get_it + injectable
+- **Local Storage**: SharedPreferences, sqflite
+- **Offline Sync**: Custom sync service with Workmanager
+- **UI Components**: Material 3 Design
 
-### 2.2 Intermediate Concepts (Project-Specific)
-
-- **State Management (Riverpod)** – Providers act as controllers. `StateNotifierProvider` manages mutable state, e.g., `patient_provider.dart`. Read Section 10 for the anatomy of a provider.
-- **Navigation (go_router)** – Declarative routing lives in `lib/core/router/app_router.dart`. Guards rely on auth and persona providers.
-- **Async & Futures** – Providers often return `AsyncValue`. UI layers call `ref.watch(provider)` and handle `.when(data/error/loading)`.
-- **Modular File Organization** – Presentation-layer folders mirror business modules (patients, visits, staff, inventory, etc.) to keep code discoverable.
-- **Theming** – Centralized in `lib/core/theme/app_theme.dart` + constants from `lib/core/constants/app_constants.dart`.
-
-### 2.3 Advanced Patterns Used Here
-
-- **Dependency Injection (injectable + get_it)** – Singletons configured in `lib/core/di` remove manual wiring.
-- **Networking (Dio + Retrofit)** – Strongly typed REST clients defined in `lib/data/datasources/healthcare_api_service.dart`.
-- **Code Generation** – `json_serializable` for DTOs, `injectable_generator` for DI. Run `flutter pub run build_runner build --delete-conflicting-outputs` after schema changes.
-- **Offline Queueing** – `SyncService` manages a SQLite-backed queue, Workmanager jobs, and cached payloads for offline resilience.
-- **Background Services** – `BackgroundSyncService` integrates with Workmanager to run sync in the background, even when the app is closed (Android) or scheduled (iOS).
-- **Secure Storage** – Authentication tokens and user info live in Keychain/Keystore via `SecureStorageService`.
-
-### 2.4 Daily Workflow Tips
-
-1. `flutter pub get`
-2. `flutter pub run build_runner build --delete-conflicting-outputs`
-3. `flutter run` (attach to desired device)
-4. Use hot reload for UI tweaks, hot restart after DI/route changes.
-5. Run `flutter analyze` before staging changes.
+### 1.3 Integration with Web App
+The mobile app communicates with the Laravel web application through a RESTful API. Both applications share the same data model and business logic, ensuring consistency across platforms.
 
 ---
 
-## 3. High-Level Architecture
+## 2. Flutter Architecture Deep Dive
+
+### 2.1 Clean Architecture Implementation
 
 ```
 lib/
-├── core/          # Cross-cutting systems (DI, network, sync, storage, router, theme)
-├── data/          # Retrofit datasources, json_serializable models, repository impls
-├── domain/        # Pure Dart entities + repository contracts
-├── presentation/  # UI pages + Riverpod providers + widgets
-├── services/      # Legacy helpers slated for deprecation
+├── core/          # Cross-cutting concerns (DI, network, sync, storage, router, theme)
+├── data/          # Data layer (API clients, models, repository implementations)
+├── domain/        # Domain layer (entities, repository contracts, use cases)
+├── presentation/  # Presentation layer (UI pages, providers, widgets)
 └── main*.dart     # Entry points
 ```
 
-- **Core** isolates infrastructure so feature code remains clean.
-- **Data** translates API payloads to domain entities and handles offline fallback.
-- **Domain** keeps business logic independent of frameworks.
-- **Presentation** is the Flutter UI layer using Riverpod for state.
-- **Services** remains for compatibility (avoid adding new logic here; migrate to data/core layers instead).
+### 2.2 Layer Responsibilities
+
+#### Core Layer
+- **Dependency Injection**: `core/di/` - Configures and registers all services
+- **Networking**: `core/network/` - HTTP client configuration and error handling
+- **Database**: `core/database/` - SQLite database management
+- **Storage**: `core/storage/` - Local storage and secure storage
+- **Sync**: `core/sync/` - Offline synchronization mechanisms
+- **Routing**: `core/router/` - Application navigation
+- **Theme**: `core/theme/` - UI theming and constants
+
+#### Data Layer
+- **Models**: `data/models/` - Data transfer objects with JSON serialization
+- **Datasources**: `data/datasources/` - API clients using Retrofit
+- **Repositories**: `data/repositories/` - Concrete implementations of domain repositories
+
+#### Domain Layer
+- **Entities**: `domain/entities/` - Business objects
+- **Repositories**: `domain/repositories/` - Abstract repository contracts
+- **Use Cases**: `domain/usecases/` - Business logic operations
+
+#### Presentation Layer
+- **Pages**: `presentation/pages/` - Screen-level UI components
+- **Providers**: `presentation/providers/` - State management with Riverpod
+- **Widgets**: `presentation/widgets/` - Reusable UI components
 
 ---
 
-## 4. Entry Points
+## 3. Flutter Fundamentals for This Project
 
-- `lib/main.dart` – production build with full feature set.
-- `lib/main_focused.dart`, `main_minimal.dart`, `main_simple.dart` – trimmed builds for profiling or demos.
-- `lib/main_old.dart` – legacy shell retained for reference.
+### 3.1 Widget Composition
+The app follows Flutter's composition pattern, building complex UIs by combining simpler widgets.
 
-All entry points perform the same bootstrap: configure DI, hydrate caches, initialize background sync/notifications, then run the router-based app.
-
----
-
-## 5. Dependency Injection & Service Location
-
-### 5.1 Configuration
-
-- `lib/core/di/injection.dart` defines `@module` factories (SharedPreferences, Dio, etc.) and triggers `configureDependencies()`.
-- Generated file `lib/core/di/injection.config.dart` registers singletons (SyncService, BackgroundSyncService, OfflineQueueManager, HealthcareRepository, etc.). Do not edit by hand—regenerate with build_runner.
-
-### 5.2 Usage
-
-- In providers or services, call `final repo = getIt<HealthcareRepository>();`.
-- For widgets that need DI, either use Riverpod providers or directly call `getIt` if the widget is not within a provider context.
-- Make sure to add new bindings via annotations before running build_runner.
-
----
-
-## 6. Project Structure (Tree + Responsibilities)
-
-```
-lib/core/
-├── access/                 # Persona & role-based capability checks
-├── analytics/              # Hooks for analytics providers
-├── constants/              # AppConstants, environment/base URL, color seeds
-├── database/               # sqflite DatabaseService & migrations
-├── di/                     # injectable registration
-├── error/, errors/         # Failure & Exception hierarchies
-├── network/                # DioClient, NetworkInfo, connectivity wrappers
-├── notifications/          # NotificationService
-├── router/                 # AppRouter (go_router)
-├── storage/                # LocalStorageService (SharedPreferences)
-├── sync/                   # SyncService, BackgroundSyncService, OfflineQueueManager
-├── theme/                  # AppTheme, typography helpers
-└── utils/                  # Formatters, validators, etc.
-
-lib/data/
-├── datasources/            # Retrofit interfaces (remote) + local data sources
-├── models/                 # json_serializable DTOs per module
-└── repositories/           # Concrete repository implementations (e.g., HealthcareRepositoryImpl)
-
-lib/domain/
-├── entities/               # Plain Dart entities (Patient, Staff, VisitService, etc.)
-├── repositories/           # Abstract repositories (contracts)
-└── usecases/               # Placeholder folder ready for command/query segregation
-
-lib/presentation/
-├── pages/                  # UI screens organized by module
-├── providers/              # Riverpod state notifiers & async providers
-├── theme/                  # Supplemental theme utilities
-└── widgets/                # Shared Flutter widgets (cards, dialogs, components)
-
-lib/services/               # Legacy API helper classes (phase-out plan)
+```dart
+// Example of widget composition in patient_card.dart
+class PatientCard extends StatelessWidget {
+  final PatientModel patient;
+  
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: CircleAvatar(
+          child: Text(patient.initials),
+        ),
+        title: Text(patient.fullName),
+        subtitle: Text(patient.primaryContact),
+        trailing: StatusChip(status: patient.status),
+      ),
+    );
+  }
+}
 ```
 
-Use this tree to locate the exact layer you need when making changes.
+### 3.2 State Management with Riverpod
+
+#### Provider Types Used:
+- **StateNotifierProvider**: For mutable state (lists, forms)
+- **FutureProvider**: For asynchronous data loading
+- **Provider**: For derived or simple state
+
+#### Example Provider Implementation:
+```dart
+// patient_provider.dart
+final patientListProvider = StateNotifierProvider<PatientListNotifier, PatientListState>((ref) {
+  final repository = ref.read(healthcareRepositoryProvider);
+  return PatientListNotifier(repository);
+});
+
+class PatientListNotifier extends StateNotifier<PatientListState> {
+  final HealthcareRepository _repository;
+  
+  Future<void> loadPatients() async {
+    state = state.copyWith(isLoading: true);
+    final result = await _repository.getPatients();
+    // Handle result and update state
+  }
+}
+```
+
+### 3.3 Navigation with go_router
+
+The app uses declarative routing with route guards for authentication and role-based access.
+
+```dart
+// app_router.dart
+GoRoute(
+  path: AppRoutes.patients,
+  builder: (context, state) => const PatientsPage(),
+  routes: [
+    GoRoute(
+      path: ':id',
+      builder: (context, state) {
+        final patientId = state.pathParameters['id']!;
+        return PatientDetailPage(patientId: patientId);
+      },
+    ),
+  ],
+);
+```
 
 ---
 
-## 7. Application Boot Flow
+## 4. API Integration Patterns
 
-1. **Bindings & Preferences** – `WidgetsFlutterBinding.ensureInitialized()`, SharedPreferences, Hive (if enabled).
-2. **configureDependencies()** – registers all DI singletons.
-3. **Background Setup** – calls to `BackgroundSyncService.initialize()` and `NotificationService.createChannels()`.
-4. **runApp** – wraps everything in `ProviderScope` and spins up `MaterialApp.router` using the GoRouter provider.
-5. **Router Redirects** – `routerProvider` consults `authProvider` + `mobilePersonaProvider` to keep unauthorized users out of protected routes.
+### 4.1 Retrofit Services
+API endpoints are defined using Retrofit annotations:
 
----
+```dart
+// healthcare_api_service.dart
+@RestApi()
+abstract class HealthcareApiService {
+  @GET('/patients')
+  Future<ApiResponse<PaginationModel<PatientModel>>> getPatients({
+    @Query('page') int? page,
+    @Query('search') String? search,
+  });
+  
+  @POST('/patients')
+  Future<ApiResponse<PatientModel>> createPatient(@Body() Map<String, dynamic> patient);
+}
+```
 
-## 8. Networking & API Access
+### 4.2 Repository Pattern
+Repositories abstract data sources and handle business logic:
 
-### 8.1 Dio Client (`lib/core/network/dio_client.dart`)
-
-- Adds `Authorization: Bearer <token>` header for authenticated calls.
-- Wraps responses/errors into domain exceptions (`AppException`).
-- Handles GET/POST/PUT/DELETE/UPLOAD in strongly typed manner.
-
-### 8.2 Retrofit Services (`lib/data/datasources/healthcare_api_service.dart`)
-
-- Example: `@GET('/patients')` returns `ApiResponse<PaginationModel<PatientModel>>`.
-- Visit actions: `@POST('/visit-services/{id}/check-in')`, etc.
-- Inventory: `@POST('/inventory/items/{id}/adjust-stock')`, `@GET('/inventory/requests')`.
-- Marketing, analytics, messaging, insurance endpoints also defined here.
-
-### 8.3 Networking Helpers
-
-- `NetworkInfo` (`lib/core/network/network_info.dart`) provides `isConnected` & `onConnectivityChanged` using `connectivity_plus`.
-- `AppConstants.apiBaseUrl` sets default API host; override with `--dart-define API_BASE_URL=...` for builds.
-
----
-
-## 9. Authentication Lifecycle
-
-- **Repository**: `lib/data/repositories/auth_repository_impl.dart` handles login/register/logout/refresh using Retrofit datasources.
-- **Storage**: `SecureStorageService` keeps tokens and user JSON secure. Tokens are injected into requests by `DioClient`.
-- **Auth Provider**: `lib/presentation/providers/auth_provider.dart` exposes `AuthState` (loading, authenticated, user data). Router uses it to redirect.
-- **Persona Mapping**: After login, modules available to the user determine persona (`lib/presentation/providers/persona_provider.dart`).
-- **Logout**: Clears secure storage, stops background sync tasks, and pushes user back to login.
-
----
-
-## 10. State Management (Riverpod Controllers)
-
-- **Controllers** – Each `StateNotifier` acts like a “controller” in MVC terms. Example: `PatientListNotifier` fetches data, manages paging, caches results, and exposes the current state to the UI.
-- **AsyncValue** – Many providers return `AsyncValue<T>`; UI calls `.when(data, loading, error)` reflecting states without boilerplate.
-- **Provider Types**:
-  - `StateNotifierProvider` – mutable state (lists/forms).
-  - `FutureProvider` – one-shot async operations (inventory requests).
-  - `Provider` – derived state or simple services (persona provider).
-- **Access Patterns**:
-  - `ref.watch(provider)` to rebuild UI when data changes.
-  - `ref.read(provider.notifier)` to invoke mutations (create, update, refresh).
-
-Controllers live alongside their module (e.g., `lib/presentation/providers/patient_provider.dart`), so you always know where to wire new UI.
-
----
-
-## 11. Offline & Sync Mechanics
-
-- **LocalStorageService** – caches JSON snapshots for patients, staff, visits, inventory items/requests, notifications, etc. (`lib/core/storage/local_storage_service.dart`).
-- **DatabaseService** – manages sqflite DB with tables for users, messages, conversations, and `sync_queue` (`lib/core/database/database_service.dart`).
-- **SyncService** – orchestrates upload/download (`lib/core/sync/sync_service.dart`). Steps:
-  1. Upload queued operations (patients, visit services, staff, inventory adjustments/requests).
-  2. Download server changes (`/sync/changes` endpoint; pending backend alignment).
-  3. Cache clinical datasets for offline access.
-  4. Clean old queue entries (retry limit, TTL).
-- **OfflineQueueManager** – listens to connectivity, enqueues sync tasks when device reconnects.
-- **BackgroundSyncService** – schedules Workmanager tasks for periodic sync.
-- **ConflictResolutionService** – placeholder for conflict strategies (server wins, client wins, merge) to implement later.
-
-When you add new modules, extend `LocalStorageService` and `SyncService` to store & replay new datasets.
+```dart
+// healthcare_repository.dart
+class HealthcareRepository {
+  final HealthcareApiService _apiService;
+  final LocalStorageService _localStorage;
+  
+  Future<Either<Failure, PaginationModel<PatientModel>>> getPatients({
+    int page = 1,
+    int perPage = 20,
+    String? search,
+  }) async {
+    try {
+      final response = await _apiService.getPatients(
+        page: page,
+        perPage: perPage,
+        search: search,
+      );
+      
+      if (response.success) {
+        // Cache data for offline use
+        await _localStorage.cachePatients(response.data!);
+        return Right(response.data!);
+      } else {
+        return Left(ServerFailure(response.message));
+      }
+    } catch (e) {
+      // Try to load from cache if online request fails
+      final cached = await _localStorage.getCachedPatients();
+      if (cached != null) {
+        return Right(cached);
+      }
+      return Left(NetworkFailure(e.toString()));
+    }
+  }
+}
+```
 
 ---
 
-## 12. Navigation & Access Control
+## 5. Offline Functionality
 
-- **Routes** enumerated in `AppRoutes` (`lib/core/router/app_router.dart`).
-- **GoRouter** uses `redirect` to enforce:
-  - Auth state (login vs home vs splash).
-  - Persona-based module access (patients, staff, marketing, etc.).
-  - Unsupported roles redirected to `UnsupportedRolePage`.
-- **Deep Links / Dynamic Routes** – Paths include parameters like `/patients/:id`; use `state.params['id']` inside routing builder to fetch data.
-- **Navigation Helpers** – `AppNavigation` helper (not shown above) provides convenience methods (e.g., `AppNavigation.toVisitCheckIn`).
+### 5.1 Local Storage
+Data is cached locally using SharedPreferences and SQLite:
 
-To add new screens: define route constant, add GoRoute entry with builder, implement page widget, wire providers/data.
+```dart
+// local_storage_service.dart
+class LocalStorageService {
+  final SharedPreferences _prefs;
+  final DatabaseService _database;
+  
+  Future<void> cachePatients(PaginationModel<PatientModel> patients) async {
+    final json = jsonEncode(patients.toJson());
+    await _prefs.setString('cached_patients', json);
+  }
+  
+  Future<PaginationModel<PatientModel>?> getCachedPatients() async {
+    final json = _prefs.getString('cached_patients');
+    if (json != null) {
+      final data = jsonDecode(json);
+      return PaginationModel<PatientModel>.fromJson(data);
+    }
+    return null;
+  }
+}
+```
 
----
+### 5.2 Sync Queue
+Operations are queued when offline and synced when connectivity is restored:
 
-## 13. Theming & UI System
-
-- **AppTheme** (`lib/core/theme/app_theme.dart`): defines light/dark color schemes, component theming, gradients, text styles.
-- **Customization**:
-  - Update `AppConstants.primaryColorValue` and friends to rebrand colors.
-  - Adjust padding/radius constants in `AppConstants` (`defaultPadding`, `defaultBorderRadius`).
-  - Override `ThemeData` properties if you need custom typography.
-- **Shared Widgets**: `lib/presentation/widgets/healthcare/` contains cards, forms, status chips. Reuse them to keep UI consistent.
-- **Responsive Patterns**: Many pages use `LayoutBuilder` or `MediaQuery` to adapt (check marketing dashboards).
-
-When editing UI, locate the page in `presentation/pages/<module>` and its widgets in `presentation/widgets`. Create new widgets in the same folder to keep modules cohesive.
-
----
-
-## 14. Module Deep Dives (Where & How to Modify)
-
-### 14.1 Patients
-
-- **UI Files**: `presentation/pages/patients/`
-  - `patients_page.dart` – list with filters.
-  - `patient_detail_page.dart` – overview, visits, notes.
-  - `patient_form_page.dart` – create/update form.
-- **Controllers**: `presentation/providers/patient_provider.dart` (list) & `patient_form_provider.dart` (form submission), `visit_provider.dart` (patient visit details).
-- **Models**: `data/models/patient_model.dart` (full schema). Domain entity lives at `domain/entities/patient.dart`.
-- **Repository**: `data/repositories/healthcare_repository.dart:247` and domain-level `data/repositories/patient_repository_impl.dart` for reuse across modules.
-- **Datasources**: `data/datasources/healthcare_api_service.dart` (`getPatients`, `createPatient`, etc.).
-- **Offline Behavior**: List hydrates from cache (`patient_provider.dart:_hydrateFromCache`), CRUD operations queue when offline.
-- **How to edit UI/logic**:
-  1. Update DTO model if backend fields change (run build_runner afterwards).
-  2. Adjust repository to map new fields.
-  3. Update provider to handle new filters or state.
-  4. Modify UI widgets/pages to display fields.
-  5. Update sync/queue normalization if new fields required (`_normalizePatientPayload`).
-
-### 14.2 Visits
-
-- **UI**: `presentation/pages/visits/` – list, detail, check-in/out, forms.
-- **Controllers**: `presentation/providers/visit_provider.dart` (lists, detail), plus check-in/out pages manage local form state.
-- **Model**: `data/models/visit_service_model.dart` includes computed getters (`isInProgress`, `hasCheckoutSummary`).
-- **Repository**: `healthcare_repository.dart` methods `getVisitServices`, `checkInVisit`, `checkOutVisit`, `completeVisit`, `cancelVisit`.
-- **Offline**: Visit actions queue under `visit_actions` table in sync service. Pending actions indicated in `visit_card.dart` by reading `sync_queue`.
-- **Editing**: Extend `VisitServiceModel` for new fields, update UI pages, adjust `_buildVisitActionPayload` to transmit new info, ensure queue normalization includes extra fields.
-
-### 14.3 Staff
-
-- **UI**: `presentation/pages/staff/` – list, detail, schedule, availability dialog.
-- **Controllers**: `staff_provider.dart` (list, availability updates), `visit_provider.dart` for staff schedule.
-- **Model**: `data/models/staff_model.dart` (availability, experience, user profile).
-- **Repository**: `healthcare_repository.dart:520` (list, detail, update availability) & offline queue for updates.
-- **Offline**: Staff list caches; availability updates queue with `_applyLocalAvailabilityUpdate`.
-- **Editing**: Update `staff_page.dart` for UI changes, `staff_provider.dart` for new filters, repository/datasource for new API functionality.
-
-### 14.4 Inventory
-
-- **UI**: `presentation/pages/inventory/inventory_page.dart` (tabs for items/requests, stock adjustments, request dialogs).
-- **Controllers**: `inventory_provider.dart` (list, adjustments, requests).
-- **Models**: `data/models/inventory_item_model.dart`, `data/models/inventory_request_model.dart`.
-- **Repository**: `healthcare_repository.dart:860` -> get items, adjust stock, create requests.
-- **Offline**: Items/requests cached; adjustments queue `inventory_adjustments`, requests queue `inventory_requests`.
-- **Editing**: Update DTOs, repository parsing, provider caching, and UI cards (`inventory_item_card` if present). Run build_runner after schema tweaks.
-
-### 14.5 Marketing & Leads
-
-- **UI**: `presentation/pages/marketing/` – campaigns, leads, dashboards.
-- **Controllers**: `marketing_provider.dart` (auto-generated by previous contributor).
-- **Models**: `data/models/marketing_campaign_model.dart`, `marketing_lead_model.dart`, `marketing_analytics_model.dart`.
-- **Repository**: `healthcare_repository.dart` marketing section (getMarketingCampaigns, getMarketingLeads, createLead, convertLead, getMarketingAnalytics).
-- **Offline**: Currently uses live data; plan to extend caching once critical modules stabilized.
-- **Editing**: Add new analytics panels by updating provider queries and building dashboards with charts in `marketing_page.dart`.
-
-### 14.6 Analytics
-
-- **UI**: `presentation/pages/analytics/analytics_page.dart` – aggregated charts.
-- **Controllers**: Combined providers fetching `getDashboardAnalytics`, `getPatientAnalytics`, etc.
-- **Repository**: Analytics methods in `healthcare_repository.dart` (see Section 13).
-- **Editing**: Update provider queries, add new datasets to charts, ensure caching is provided if offline analytics needed.
-
-### 14.7 Messaging & Notifications
-
-- **Messaging UI**: `presentation/pages/messages/` (conversations, chat). Pulls from `MessageRepositoryImpl` (not fully shown above) and uses local database tables for offline storage.
-- **Notifications**: `presentation/pages/notifications/notifications_page.dart` + `NotificationService` for subscriptions.
-- **Offline**: Conversations & messages stored in SQLite tables defined in `DatabaseService._createTables()`.
-- **Editing**: Adjust message DTOs, repository, local datasource, UI components. For push updates rely on NotificationService hooking into Firebase or local channels.
-
-### 14.8 Settings & Profile
-
-- **UI**: `presentation/pages/settings/settings_page.dart`, `presentation/pages/profile/profile_page.dart`.
-- **Providers**: `settings_provider.dart` (if present) or direct repository calls.
-- **Repository**: `SettingsRepositoryImpl` uses SharedPreferences + secure storage.
-- **Editing**: Add toggles by updating repository, provider, and UI. Remember to store values in `LocalStorageService` or `SecureStorageService` depending on sensitivity.
-
-### 14.9 Scanning & Utilities
-
-- **Scanner**: `presentation/pages/scanner/scanner_page.dart` uses device camera / barcode packages. Ensure permissions set in AndroidManifest & Info.plist.
+```dart
+// sync_service.dart
+class SyncService {
+  Future<void> queueOperation({
+    required String tableName,
+    required String operation,
+    required Map<String, dynamic> data,
+  }) async {
+    await _databaseService.insert('sync_queue', {
+      'table_name': tableName,
+      'operation': operation,
+      'data': jsonEncode(data),
+      'created_at': DateTime.now().toIso8601String(),
+      'retry_count': 0,
+    });
+  }
+}
+```
 
 ---
 
-## 15. Service Layer & Legacy Utilities
+## 6. Key Flutter Concepts in Practice
 
-- `lib/services/api_service.dart` – original HTTP helper (uses `http` package). New code should leverage Retrofit + Dio; this file remains for older screens that haven’t been migrated.
-- `lib/services/data_service.dart` – minimal wrappers around shared preferences; gradually replace with `LocalStorageService` methods.
+### 6.1 Async Data Loading
+Using Riverpod's AsyncValue for loading states:
 
----
+```dart
+// In UI widget
+@override
+Widget build(BuildContext context, WidgetRef ref) {
+  final patientsAsync = ref.watch(patientListProvider);
+  
+  return patientsAsync.when(
+    data: (state) => _buildPatientList(state.patients),
+    loading: () => const Center(child: CircularProgressIndicator()),
+    error: (error, stack) => ErrorMessage(message: error.toString()),
+  );
+}
+```
 
-## 16. Local Development vs Production Deployment
+### 6.2 Form Handling
+Using Riverpod for form state management:
 
-### 16.1 Local (Laravel on localhost)
+```dart
+// patient_form_provider.dart
+class PatientFormNotifier extends StateNotifier<PatientFormState> {
+  void updateField(String field, String value) {
+    state = state.copyWith(
+      formData: {...state.formData, field: value},
+    );
+  }
+  
+  Future<void> submit() async {
+    // Validate and submit form
+  }
+}
+```
 
-1. Start Laravel API: `php artisan serve --host=0.0.0.0 --port=8000`.
-2. Ensure database (PostgreSQL) seeded with sample data.
-3. Run Flutter app targeting `http://10.0.2.2:8000` (Android emulator). For iOS simulator use `http://127.0.0.1:8000`; update `AppConstants.baseUrl` or pass `--dart-define` accordingly.
-4. Use sample credentials or register new user. Sync service will queue operations if API unreachable.
+### 6.3 Error Handling
+Consistent error handling across the application:
 
-### 16.2 Production (Laravel Cloud)
+```dart
+// error/failures.dart
+abstract class Failure {
+  final String message;
+  const Failure(this.message);
+}
 
-1. Deploy Laravel API with proper HTTPS and CORS settings.
-2. Configure environment variables for base URL, Firebase, push tokens, etc.
-3. Build release: `flutter build apk --dart-define API_BASE_URL=https://api.prod-domain.com`.
-4. Update notification configuration and Workmanager constraints per production policies.
-5. Run final QA (Section 21) before Play Store submission.
+class NetworkFailure extends Failure {
+  const NetworkFailure(String message) : super(message);
+}
 
----
-
-## 17. Tooling & Build Runner Workflow
-
-- **Code Generation**: `flutter pub run build_runner build --delete-conflicting-outputs` regenerates `.g.dart` files for models, `injection.config.dart`, and Retrofit clients.
-- **Analyzer**: `flutter analyze` (currently flags legacy issues: unused imports, `print`, deprecated `withOpacity`, etc.). Plan a cleanup branch once feature work slows.
-- **Formatting**: `dart format lib test` or rely on IDE auto-format.
-- **Testing (planned)**: add widget tests for patient CRUD, visit check-in/out; integration tests for offline queue/resync flows.
-
----
-
-## 18. Extending the Boilerplate
-
-When adding a new module (e.g., “Pharmacy”):
-
-1. **Model** – Create DTO in `lib/data/models/` with `@JsonSerializable`. Generate via build_runner.
-2. **API** – Add Retrofit endpoints in `healthcare_api_service.dart`.
-3. **Repository** – Extend `HealthcareRepository` interface + implementation with new methods. Handle offline queue and caching.
-4. **Domain Entity** – Add to `lib/domain/entities/` if you want separation.
-5. **Provider** – Create Riverpod notifier under `presentation/providers/`.
-6. **UI** – Build pages/widgets under `presentation/pages/pharmacy/` and `presentation/widgets/pharmacy/`.
-7. **Routing** – Register route in `AppRouter` with persona/module permissions.
-8. **Sync** – Update `SyncService` + `LocalStorageService` for caching/offline queueing.
-9. **Docs** – Append this handbook with the new module description.
-
----
-
-## 19. Outstanding Cleanup & Future Enhancements
-
-1. **Analyzer Debt** – Remove unused imports (`dart:io`, `package:hive/hive.dart`, `package:injectable/injectable.dart` from storage classes) and replace `print` statements with structured logging.
-2. **Deprecated APIs** – Replace `.withOpacity` with `.withValues()` or Material 3 color harmonization (`ColorScheme.surfaceContainerHighest`).
-3. **Router Logging** – Swap `print` in `AppRouter` redirect for a logger respecting release builds.
-4. **Sync Endpoint Alignment** – Finalize `/sync/changes` backend contract so `SyncService` download step populates the expected keys (patients, staff, inventory, clinical data).
-5. **Conflict Resolution** – Implement merge/last-write-wins logic in `ConflictResolutionService` for patient/staff/inventory updates.
-6. **Background Sync Guards** – Add auth refresh, exponential backoff, connectivity gating to Workmanager jobs.
-7. **Analytics & Marketing** – Add offline caches and queueing for marketing modules once Phase C core modules stabilize.
-8. **Automated Tests** – Build unit tests for providers and end-to-end tests for critical flows.
+class ServerFailure extends Failure {
+  const ServerFailure(String message) : super(message);
+}
+```
 
 ---
 
-## 20. Quick Reference Paths
+## 7. Web App Integration
 
-- `lib/core/constants/app_constants.dart`
-- `lib/core/theme/app_theme.dart`
-- `lib/core/router/app_router.dart`
-- `lib/core/network/dio_client.dart`
-- `lib/core/sync/sync_service.dart`
-- `lib/core/storage/local_storage_service.dart`
-- `lib/presentation/providers/patient_provider.dart`
-- `lib/presentation/providers/staff_provider.dart`
-- `lib/presentation/providers/inventory_provider.dart`
-- `lib/presentation/pages/visits/`
-- `lib/data/repositories/healthcare_repository.dart`
-- `lib/data/models/`
+### 7.1 Shared Data Models
+Both applications use compatible data models to ensure consistency:
 
-Keep this list handy when navigating the project.
+```dart
+// Patient model in Flutter
+@JsonSerializable()
+class PatientModel {
+  final int id;
+  final String fullName;
+  final String? email;
+  final String status;
+  // ... other fields
+}
 
----
+// Patient model in Laravel (PHP)
+class Patient extends Model {
+    protected $fillable = [
+        'full_name',
+        'email',
+        'status',
+        // ... other fields
+    ];
+}
+```
 
-## 21. Development Checklist & Best Practices
-
-1. **Before coding** – Run `flutter pub get`. If models/DI changed, run build_runner.
-2. **While coding** – Keep terminal open with `flutter run`; use hot reload for UI tweaks.
-3. **After coding** – `flutter analyze` and (optionally) `dart format`.
-4. **Testing** – Run targeted tests once they are added (future work).
-5. **Documentation** – Update this handbook and relevant module docs in `MD/` after major changes.
-
-### 21.1 Common Commands
+### 7.2 API Endpoints
+The mobile app consumes the same API endpoints used by the web application:
 
 ```
-flutter pub get
-flutter pub run build_runner build --delete-conflicting-outputs
+GET    /api/v1/patients           # List patients
+POST   /api/v1/patients           # Create patient
+GET    /api/v1/patients/{id}      # Get patient
+PATCH  /api/v1/patients/{id}      # Update patient
+DELETE /api/v1/patients/{id}      # Delete patient
+
+GET    /api/v1/visit-services     # List visits
+POST   /api/v1/visit-services     # Create visit
+POST   /api/v1/visit-services/{id}/check-in   # Check-in
+POST   /api/v1/visit-services/{id}/check-out  # Check-out
+```
+
+### 7.3 Authentication
+Both applications use Laravel Sanctum for authentication:
+
+```dart
+// auth_provider.dart
+class AuthNotifier extends StateNotifier<AuthState> {
+  Future<void> login(String email, String password) async {
+    try {
+      final response = await _apiService.login(email, password);
+      if (response.success) {
+        // Store token securely
+        await _secureStorage.write(
+          key: 'auth_token',
+          value: response.data!['token'],
+        );
+        // Update auth state
+        state = AuthState.authenticated(response.data!['user']);
+      }
+    } catch (e) {
+      state = AuthState.unauthenticated();
+    }
+  }
+}
+```
+
+---
+
+## 8. Development Workflow
+
+### 8.1 Setting Up the Environment
+1. Install Flutter SDK
+2. Install Android Studio or VS Code with Flutter extensions
+3. Clone the repository
+4. Run `flutter pub get`
+5. Run `flutter pub run build_runner build` for code generation
+
+### 8.2 Running the App
+```bash
+# Run on emulator/device
 flutter run
-flutter analyze
-dart format lib test
+
+# Run with specific environment
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
+
+# Run in release mode
+flutter run --release
 ```
 
-### 21.2 Troubleshooting
+### 8.3 Code Generation
+The project uses code generation for models, dependency injection, and API clients:
 
-- If build_runner fails because of Retrofit annotations, ensure all endpoints have explicit return types and no optional generics.
-- If Workmanager throws capability warnings on iOS, verify background fetch is enabled in Xcode project.
-- If the app cannot reach Laravel locally, confirm the correct base URL (10.0.2.2 for Android emulator, 127.0.0.1 for iOS simulator) and that backend is listening on all interfaces.
+```bash
+# Generate all code
+flutter pub run build_runner build --delete-conflicting-outputs
+
+# Watch for changes
+flutter pub run build_runner watch
+```
+
+### 8.4 Testing
+```bash
+# Run unit tests
+flutter test
+
+# Run widget tests
+flutter test test/widget_test.dart
+
+# Run integration tests
+flutter test integration_test/
+```
 
 ---
 
-## 22. Additional Learning Resources
+## 9. Best Practices
 
+### 9.1 Code Organization
+- Follow the clean architecture structure
+- Keep files focused and small
+- Use meaningful names for classes, methods, and variables
+- Group related functionality in the same directories
+
+### 9.2 State Management
+- Use Riverpod for state management
+- Separate business logic from UI
+- Handle loading and error states explicitly
+- Cache data appropriately for offline use
+
+### 9.3 UI/UX Guidelines
+- Follow Material 3 design principles
+- Use responsive layouts
+- Provide feedback for user actions
+- Handle accessibility considerations
+
+### 9.4 Error Handling
+- Catch and handle exceptions appropriately
+- Provide user-friendly error messages
+- Log errors for debugging
+- Implement retry mechanisms for network operations
+
+---
+
+## 10. Extending the Application
+
+### 10.1 Adding New Features
+When adding a new module (e.g., "Pharmacy"):
+
+1. **Create Data Models**: Add model in `data/models/`
+2. **Define API Endpoints**: Add methods in `data/datasources/healthcare_api_service.dart`
+3. **Implement Repository**: Extend `HealthcareRepository` with new methods
+4. **Create Providers**: Add Riverpod providers in `presentation/providers/`
+5. **Build UI**: Create pages and widgets in `presentation/pages/` and `presentation/widgets/`
+6. **Add Routes**: Register new routes in `core/router/app_router.dart`
+7. **Implement Offline Support**: Update sync service for caching and queueing
+8. **Update Documentation**: Add module documentation to this handbook
+
+### 10.2 Code Generation
+After adding new models or API endpoints:
+
+```bash
+flutter pub run build_runner build --delete-conflicting-outputs
+```
+
+### 10.3 Testing New Features
+- Write unit tests for business logic
+- Create widget tests for UI components
+- Add integration tests for critical flows
+- Test offline functionality
+
+---
+
+## 11. Troubleshooting Common Issues
+
+### 11.1 Build Issues
+- Run `flutter clean` and `flutter pub get`
+- Check for missing dependencies
+- Verify code generation with `build_runner`
+
+### 11.2 Network Issues
+- Verify API base URL configuration
+- Check network connectivity
+- Test backend endpoints with Postman or curl
+
+### 11.3 Offline Sync Problems
+- Check sync queue in database
+- Verify conflict resolution logic
+- Test with different network conditions
+
+### 11.4 Performance Issues
+- Use Flutter DevTools to profile the app
+- Optimize widget rebuilds
+- Implement lazy loading for large lists
+- Use const constructors where possible
+
+---
+
+## 12. Learning Resources
+
+### 12.1 Flutter Documentation
 - [Flutter Official Docs](https://docs.flutter.dev)
-- [Riverpod Documentation](https://riverpod.dev)
-- [go_router Cookbook](https://pub.dev/packages/go_router)
-- [Dio + Retrofit Tutorial](https://pub.dev/packages/retrofit)
-- [Workmanager Package Docs](https://pub.dev/packages/workmanager)
-- [Firebase Messaging (for notifications)](https://firebase.google.com/docs/cloud-messaging)
+- [Dart Language Tour](https://dart.dev/guides/language/language-tour)
+- [Flutter Samples](https://flutter.github.io/samples)
 
-Review these alongside the code to deepen your understanding of the patterns in this app.
+### 12.2 State Management
+- [Riverpod Documentation](https://riverpod.dev)
+- [Flutter State Management Options](https://docs.flutter.dev/development/data-and-backend/state-mgmt/options)
+
+### 12.3 Networking
+- [Dio Package](https://pub.dev/packages/dio)
+- [Retrofit for Flutter](https://pub.dev/packages/retrofit)
+
+### 12.4 Architecture
+- [Clean Architecture by Robert C. Martin](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html)
+- [Flutter Architecture Samples](https://github.com/brianegan/flutter_architecture_samples)
 
 ---
 
-## 23. Next Steps Checklist (Phase C → D)
+## 13. Next Steps for Mastery
 
-- [ ] Align `/sync/changes` backend payload with new cached datasets.
-- [ ] Harden background sync guardrails & retry logic.
-- [ ] Complete analyzer cleanup branch and enforce lint rules.
-- [ ] Add automated tests for patient/staff/inventory offline flows.
-- [ ] Prepare release documentation (`PRODUCTION_READINESS.md`) before Phase D QA & deployment.
+### 13.1 Deepen Flutter Knowledge
+1. Master widget composition and lifecycle
+2. Understand Flutter's rendering pipeline
+3. Learn advanced state management patterns
+4. Explore Flutter's testing frameworks
 
-Keep this handbook updated as you complete each item.
+### 13.2 Improve Mobile App Features
+1. Enhance offline capabilities
+2. Implement push notifications
+3. Add more comprehensive analytics
+4. Improve accessibility features
 
+### 13.3 Strengthen Web Integration
+1. Align API endpoints with mobile needs
+2. Implement real-time updates with WebSockets
+3. Optimize data synchronization
+4. Enhance security measures
+
+This handbook should serve as your comprehensive guide to understanding and extending the Geraye Healthcare mobile application. As you work with the codebase, refer back to these patterns and principles to maintain consistency and quality.
