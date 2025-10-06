@@ -36,6 +36,11 @@ class AppConstants {
   static const String visitsCacheKey = 'visits_cache';
   static const String staffCacheKey = 'staff_cache';
   static const String servicesCacheKey = 'services_cache';
+  static const String inventoryItemsCacheKey = 'inventory_items_cache';
+  static const String inventoryRequestsCacheKey = 'inventory_requests_cache';
+  static const String marketingCampaignsCacheKey = 'marketing_campaigns_cache';
+  static const String marketingLeadsCacheKey = 'marketing_leads_cache';
+  static const String marketingAnalyticsCacheKey = 'marketing_analytics_cache';
   
   // Pagination
   static const int defaultPageSize = 20;
@@ -103,6 +108,7 @@ class AppConstants {
   static const String timeoutErrorMessage = 'Request timed out. Please try again.';
   static const String unauthorizedErrorMessage = 'You are not authorized to perform this action.';
   static const String notFoundErrorMessage = 'The requested resource was not found.';
+  static const String offlineQueueMessage = 'Offline operation queued for sync';
   
   // Success Messages
   static const String loginSuccessMessage = 'Login successful!';

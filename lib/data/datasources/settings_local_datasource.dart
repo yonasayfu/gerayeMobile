@@ -1,5 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
+
 import 'package:injectable/injectable.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/storage/local_storage_service.dart';
 import '../../core/storage/secure_storage_service.dart';
@@ -28,22 +31,23 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
     try {
       // Get regular settings
       final settingsJson = _localStorage.getString(_settingsKey);
-      
+
       // Get secure settings
       final secureSettingsJson = await _secureStorage.read(_secureSettingsKey);
-      
+
       if (settingsJson != null) {
         final settingsMap = jsonDecode(settingsJson) as Map<String, dynamic>;
-        
+
         // Merge secure settings if available
         if (secureSettingsJson != null) {
-          final secureSettingsMap = jsonDecode(secureSettingsJson) as Map<String, dynamic>;
+          final secureSettingsMap =
+              jsonDecode(secureSettingsJson) as Map<String, dynamic>;
           settingsMap.addAll(secureSettingsMap);
         }
-        
+
         return _mapToAppSettings(settingsMap);
       }
-      
+
       return const AppSettings(); // Return default settings
     } catch (e) {
       return const AppSettings(); // Return default settings on error
@@ -54,11 +58,11 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
   Future<void> saveSettings(AppSettings settings) async {
     try {
       final settingsMap = _appSettingsToMap(settings);
-      
+
       // Separate secure and regular settings
       final secureSettings = <String, dynamic>{};
       final regularSettings = <String, dynamic>{};
-      
+
       // Define which settings are secure
       final secureKeys = {
         'isBiometricEnabled',
@@ -68,7 +72,7 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
         'isAnalyticsEnabled',
         'isCrashReportingEnabled',
       };
-      
+
       settingsMap.forEach((key, value) {
         if (secureKeys.contains(key)) {
           secureSettings[key] = value;
@@ -76,13 +80,16 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
           regularSettings[key] = value;
         }
       });
-      
+
       // Save regular settings
       await _localStorage.setString(_settingsKey, jsonEncode(regularSettings));
-      
+
       // Save secure settings
       if (secureSettings.isNotEmpty) {
-        await _secureStorage.write(_secureSettingsKey, jsonEncode(secureSettings));
+        await _secureStorage.write(
+          _secureSettingsKey,
+          jsonEncode(secureSettings),
+        );
       }
     } catch (e) {
       throw Exception('Failed to save settings: $e');
@@ -104,17 +111,19 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
     try {
       final settings = await getSettings();
       final settingsMap = _appSettingsToMap(settings);
-      
+
       // Remove sensitive data from export
       settingsMap.remove('isBiometricEnabled');
       settingsMap.remove('isAutoLockEnabled');
       settingsMap.remove('autoLockDuration');
-      
+
       final exportJson = jsonEncode(settingsMap);
-      
-      // TODO: Implement file export functionality
-      // This could save to device storage or share via platform channels
-      print('Settings export: $exportJson');
+
+      final directory = await getApplicationDocumentsDirectory();
+      final file = File('${directory.path}/geraye_settings_export.json');
+      await file.writeAsString(exportJson);
+
+      await _localStorage.setString('settings_export_last_path', file.path);
     } catch (e) {
       throw Exception('Failed to export settings: $e');
     }
@@ -125,10 +134,10 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
     try {
       final settingsMap = jsonDecode(settingsJson) as Map<String, dynamic>;
       final currentSettings = await getSettings();
-      
+
       // Merge imported settings with current settings, preserving secure settings
       final mergedSettings = _appSettingsToMap(currentSettings);
-      
+
       // Only import non-sensitive settings
       final allowedKeys = {
         'themeMode',
@@ -147,13 +156,13 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
         'currency',
         'timezone',
       };
-      
+
       settingsMap.forEach((key, value) {
         if (allowedKeys.contains(key)) {
           mergedSettings[key] = value;
         }
       });
-      
+
       final newSettings = _mapToAppSettings(mergedSettings);
       await saveSettings(newSettings);
     } catch (e) {

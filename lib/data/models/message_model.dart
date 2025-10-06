@@ -16,6 +16,9 @@ class MessageModel extends Message {
   @JsonKey(fromJson: _replyToFromJson, toJson: _replyToToJson)
   final MessageModel? replyToModel;
 
+  @JsonKey(name: 'local_id')
+  final String? localIdValue;
+
   const MessageModel({
     required super.id,
     required super.conversationId,
@@ -31,10 +34,12 @@ class MessageModel extends Message {
     this.replyToModel,
     super.isEdited = false,
     super.editedAt,
+    this.localIdValue,
   }) : super(
           sender: senderModel,
           attachments: attachmentModels,
           replyTo: replyToModel,
+          localId: localIdValue,
         );
 
   factory MessageModel.fromJson(Map<String, dynamic> json) => _$MessageModelFromJson(json);
@@ -82,6 +87,7 @@ class MessageModel extends Message {
       replyToModel: message.replyTo != null ? MessageModel.fromEntity(message.replyTo!) : null,
       isEdited: message.isEdited,
       editedAt: message.editedAt,
+      localIdValue: message.localId,
     );
   }
 }

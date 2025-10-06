@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:injectable/injectable.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
@@ -8,7 +7,7 @@ import 'package:sqflite/sqflite.dart';
 class DatabaseService {
   static Database? _database;
   static const String _databaseName = 'app_database.db';
-  static const int _databaseVersion = 1;
+  static const int _databaseVersion = 3;
 
   Future<Database> get database async {
     _database ??= await _initDatabase();
@@ -172,19 +171,139 @@ class DatabaseService {
       )
     ''');
 
+    // Cached datasets for offline access
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS patients_cache (
+        id TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS staff_cache (
+        id TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS visit_services_cache (
+        id TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS inventory_items_cache (
+        id TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS inventory_requests_cache (
+        id TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS marketing_campaigns_cache (
+        id TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS marketing_leads_cache (
+        id TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS conversations_cache (
+        id TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS messages_cache (
+        id TEXT PRIMARY KEY,
+        conversation_id TEXT,
+        data TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+
     // Create indexes for better performance
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_messages_sender ON messages(sender_id)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_messages_created_at ON messages(created_at)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_sync_queue_table ON sync_queue(table_name)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_sync_status ON users(sync_status)');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_messages_sender ON messages(sender_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_messages_created_at ON messages(created_at)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_sync_queue_table ON sync_queue(table_name)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_sync_status ON users(sync_status)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_patients_cache_updated_at ON patients_cache(updated_at)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_staff_cache_updated_at ON staff_cache(updated_at)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_visit_services_cache_updated_at ON visit_services_cache(updated_at)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_inventory_items_cache_updated_at ON inventory_items_cache(updated_at)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_inventory_requests_cache_updated_at ON inventory_requests_cache(updated_at)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_marketing_campaigns_cache_updated_at ON marketing_campaigns_cache(updated_at)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_marketing_leads_cache_updated_at ON marketing_leads_cache(updated_at)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_conversations_cache_updated_at ON conversations_cache(updated_at)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_messages_cache_conversation ON messages_cache(conversation_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_messages_cache_updated_at ON messages_cache(updated_at)',
+    );
   }
 
   // Generic CRUD operations
   Future<int> insert(String table, Map<String, dynamic> data) async {
     final db = await database;
-    return await db.insert(table, data, conflictAlgorithm: ConflictAlgorithm.replace);
+    return await db.insert(
+      table,
+      data,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<List<Map<String, dynamic>>> query(
@@ -233,7 +352,10 @@ class DatabaseService {
     return await db.delete(table, where: where, whereArgs: whereArgs);
   }
 
-  Future<List<Map<String, dynamic>>> rawQuery(String sql, [List<dynamic>? arguments]) async {
+  Future<List<Map<String, dynamic>>> rawQuery(
+    String sql, [
+    List<dynamic>? arguments,
+  ]) async {
     final db = await database;
     return await db.rawQuery(sql, arguments);
   }
@@ -253,7 +375,9 @@ class DatabaseService {
     return await db.rawDelete(sql, arguments);
   }
 
-  Future<void> transaction(Future<void> Function(Transaction txn) action) async {
+  Future<void> transaction(
+    Future<void> Function(Transaction txn) action,
+  ) async {
     final db = await database;
     await db.transaction(action);
   }
@@ -275,6 +399,13 @@ class DatabaseService {
       await txn.delete('message_attachments');
       await txn.delete('conversation_participants');
       await txn.delete('sync_queue');
+      await txn.delete('patients_cache');
+      await txn.delete('staff_cache');
+      await txn.delete('visit_services_cache');
+      await txn.delete('inventory_items_cache');
+      await txn.delete('inventory_requests_cache');
+      await txn.delete('marketing_campaigns_cache');
+      await txn.delete('marketing_leads_cache');
     });
   }
 }

@@ -312,7 +312,7 @@ class VisitCard extends StatelessWidget {
     final theme = Theme.of(context);
     Color color;
     
-    switch (visit.status.toLowerCase()) {
+    switch (visit.statusKey) {
       case 'scheduled':
         color = Colors.blue;
         break;

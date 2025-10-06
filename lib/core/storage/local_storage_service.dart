@@ -1,4 +1,3 @@
-import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/app_constants.dart';
@@ -27,7 +26,7 @@ class LocalStorageService {
   }
 
   // Generic methods for different data types
-  
+
   // String
   Future<void> setString(String key, String value) async {
     await _prefs.setString(key, value);
@@ -95,24 +94,24 @@ class LocalStorageService {
 
   // Cache management methods
   Future<void> setCacheTimestamp(String key) async {
-    await _prefs.setInt('${key}_timestamp', DateTime.now().millisecondsSinceEpoch);
+    await _prefs.setInt(
+      '${key}_timestamp',
+      DateTime.now().millisecondsSinceEpoch,
+    );
   }
 
   bool isCacheValid(String key, Duration maxAge) {
     final timestamp = _prefs.getInt('${key}_timestamp');
     if (timestamp == null) return false;
-    
+
     final cacheTime = DateTime.fromMillisecondsSinceEpoch(timestamp);
     final now = DateTime.now();
-    
+
     return now.difference(cacheTime) < maxAge;
   }
 
   Future<void> clearCache(String key) async {
-    await Future.wait([
-      remove(key),
-      remove('${key}_timestamp'),
-    ]);
+    await Future.wait([remove(key), remove('${key}_timestamp')]);
   }
 
   // App-specific cache methods
@@ -122,7 +121,10 @@ class LocalStorageService {
   }
 
   String? getCachedConversations() {
-    if (isCacheValid(AppConstants.conversationsCacheKey, AppConstants.mediumCacheDuration)) {
+    if (isCacheValid(
+      AppConstants.conversationsCacheKey,
+      AppConstants.mediumCacheDuration,
+    )) {
       return getString(AppConstants.conversationsCacheKey);
     }
     return null;
@@ -148,8 +150,131 @@ class LocalStorageService {
   }
 
   String? getCachedNotifications() {
-    if (isCacheValid(AppConstants.notificationsCacheKey, AppConstants.shortCacheDuration)) {
+    if (isCacheValid(
+      AppConstants.notificationsCacheKey,
+      AppConstants.shortCacheDuration,
+    )) {
       return getString(AppConstants.notificationsCacheKey);
+    }
+    return null;
+  }
+
+  Future<void> cachePatients(String data) async {
+    await setString(AppConstants.patientsCacheKey, data);
+    await setCacheTimestamp(AppConstants.patientsCacheKey);
+  }
+
+  String? getCachedPatients() {
+    if (isCacheValid(
+      AppConstants.patientsCacheKey,
+      AppConstants.mediumCacheDuration,
+    )) {
+      return getString(AppConstants.patientsCacheKey);
+    }
+    return null;
+  }
+
+  Future<void> cacheStaff(String data) async {
+    await setString(AppConstants.staffCacheKey, data);
+    await setCacheTimestamp(AppConstants.staffCacheKey);
+  }
+
+  String? getCachedStaff() {
+    if (isCacheValid(
+      AppConstants.staffCacheKey,
+      AppConstants.mediumCacheDuration,
+    )) {
+      return getString(AppConstants.staffCacheKey);
+    }
+    return null;
+  }
+
+  Future<void> cacheVisits(String data) async {
+    await setString(AppConstants.visitsCacheKey, data);
+    await setCacheTimestamp(AppConstants.visitsCacheKey);
+  }
+
+  String? getCachedVisits() {
+    if (isCacheValid(
+      AppConstants.visitsCacheKey,
+      AppConstants.mediumCacheDuration,
+    )) {
+      return getString(AppConstants.visitsCacheKey);
+    }
+    return null;
+  }
+
+  Future<void> cacheInventoryItems(String data) async {
+    await setString(AppConstants.inventoryItemsCacheKey, data);
+    await setCacheTimestamp(AppConstants.inventoryItemsCacheKey);
+  }
+
+  String? getCachedInventoryItems() {
+    if (isCacheValid(
+      AppConstants.inventoryItemsCacheKey,
+      AppConstants.mediumCacheDuration,
+    )) {
+      return getString(AppConstants.inventoryItemsCacheKey);
+    }
+    return null;
+  }
+
+  Future<void> cacheInventoryRequests(String data) async {
+    await setString(AppConstants.inventoryRequestsCacheKey, data);
+    await setCacheTimestamp(AppConstants.inventoryRequestsCacheKey);
+  }
+
+  String? getCachedInventoryRequests() {
+    if (isCacheValid(
+      AppConstants.inventoryRequestsCacheKey,
+      AppConstants.shortCacheDuration,
+    )) {
+      return getString(AppConstants.inventoryRequestsCacheKey);
+    }
+    return null;
+  }
+
+  Future<void> cacheMarketingCampaigns(String data) async {
+    await setString(AppConstants.marketingCampaignsCacheKey, data);
+    await setCacheTimestamp(AppConstants.marketingCampaignsCacheKey);
+  }
+
+  String? getCachedMarketingCampaigns() {
+    if (isCacheValid(
+      AppConstants.marketingCampaignsCacheKey,
+      AppConstants.mediumCacheDuration,
+    )) {
+      return getString(AppConstants.marketingCampaignsCacheKey);
+    }
+    return null;
+  }
+
+  Future<void> cacheMarketingLeads(String data) async {
+    await setString(AppConstants.marketingLeadsCacheKey, data);
+    await setCacheTimestamp(AppConstants.marketingLeadsCacheKey);
+  }
+
+  String? getCachedMarketingLeads() {
+    if (isCacheValid(
+      AppConstants.marketingLeadsCacheKey,
+      AppConstants.mediumCacheDuration,
+    )) {
+      return getString(AppConstants.marketingLeadsCacheKey);
+    }
+    return null;
+  }
+
+  Future<void> cacheMarketingAnalytics(String data) async {
+    await setString(AppConstants.marketingAnalyticsCacheKey, data);
+    await setCacheTimestamp(AppConstants.marketingAnalyticsCacheKey);
+  }
+
+  String? getCachedMarketingAnalytics() {
+    if (isCacheValid(
+      AppConstants.marketingAnalyticsCacheKey,
+      AppConstants.mediumCacheDuration,
+    )) {
+      return getString(AppConstants.marketingAnalyticsCacheKey);
     }
     return null;
   }
@@ -159,6 +284,11 @@ class LocalStorageService {
     await Future.wait([
       clearCache(AppConstants.conversationsCacheKey),
       clearCache(AppConstants.notificationsCacheKey),
+      clearCache(AppConstants.patientsCacheKey),
+      clearCache(AppConstants.staffCacheKey),
+      clearCache(AppConstants.visitsCacheKey),
+      clearCache(AppConstants.inventoryItemsCacheKey),
+      clearCache(AppConstants.inventoryRequestsCacheKey),
       // Clear all message caches
       ...getKeys()
           .where((key) => key.startsWith(AppConstants.messagesCacheKey))

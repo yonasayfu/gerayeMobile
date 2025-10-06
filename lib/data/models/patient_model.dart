@@ -2,12 +2,22 @@ import 'package:json_annotation/json_annotation.dart';
 import 'package:equatable/equatable.dart';
 import 'staff_model.dart';
 import 'visit_service_model.dart';
+import 'package:geraye_healthcare_mobile/domain/entities/patient.dart';
 
 part 'patient_model.g.dart';
 
 @JsonSerializable()
 class PatientModel extends Equatable {
   final int id;
+
+  @JsonKey(name: 'patient_code')
+  final String? patientCode;
+
+  @JsonKey(name: 'fayda_id')
+  final String? faydaId;
+
+  @JsonKey(name: 'ethiopian_date_of_birth')
+  final String? ethiopianDateOfBirth;
   
   @JsonKey(name: 'full_name')
   final String fullName;
@@ -63,13 +73,44 @@ class PatientModel extends Equatable {
   
   @JsonKey(name: 'lead_source')
   final String? leadSource;
-  
+
+  final String? source;
+
+  final String? geolocation;
+
   @JsonKey(name: 'marketing_campaign_id')
   final int? marketingCampaignId;
-  
+
   @JsonKey(name: 'assigned_staff_id')
   final int? assignedStaffId;
-  
+
+  @JsonKey(name: 'registered_by_staff_id')
+  final int? registeredByStaffId;
+
+  @JsonKey(name: 'registered_by_caregiver_id')
+  final int? registeredByCaregiverId;
+
+  @JsonKey(name: 'acquisition_source_id')
+  final int? acquisitionSourceId;
+
+  @JsonKey(name: 'lead_id')
+  final int? leadId;
+
+  @JsonKey(name: 'utm_campaign')
+  final String? utmCampaign;
+
+  @JsonKey(name: 'utm_source')
+  final String? utmSource;
+
+  @JsonKey(name: 'utm_medium')
+  final String? utmMedium;
+
+  @JsonKey(name: 'acquisition_cost')
+  final double? acquisitionCost;
+
+  @JsonKey(name: 'acquisition_date')
+  final String? acquisitionDate;
+
   final String status;
   final String? notes;
   
@@ -91,6 +132,9 @@ class PatientModel extends Equatable {
 
   const PatientModel({
     required this.id,
+    this.patientCode,
+    this.faydaId,
+    this.ethiopianDateOfBirth,
     required this.fullName,
     this.email,
     this.phoneNumber,
@@ -114,8 +158,19 @@ class PatientModel extends Equatable {
     this.height,
     this.weight,
     this.leadSource,
+    this.source,
+    this.geolocation,
     this.marketingCampaignId,
     this.assignedStaffId,
+    this.registeredByStaffId,
+    this.registeredByCaregiverId,
+    this.acquisitionSourceId,
+    this.leadId,
+    this.utmCampaign,
+    this.utmSource,
+    this.utmMedium,
+    this.acquisitionCost,
+    this.acquisitionDate,
     required this.status,
     this.notes,
     required this.createdAt,
@@ -129,6 +184,55 @@ class PatientModel extends Equatable {
       _$PatientModelFromJson(json);
 
   Map<String, dynamic> toJson() => _$PatientModelToJson(this);
+
+  Patient toEntity() {
+    return Patient(
+      id: id,
+      patientCode: patientCode,
+      fullName: fullName,
+      faydaId: faydaId,
+      ethiopianDateOfBirth: ethiopianDateOfBirth,
+      email: email,
+      phoneNumber: phoneNumber,
+      dateOfBirth: dateOfBirth,
+      gender: gender,
+      address: address,
+      city: city,
+      state: state,
+      country: country,
+      postalCode: postalCode,
+      emergencyContactName: emergencyContactName,
+      emergencyContactPhone: emergencyContactPhone,
+      emergencyContactRelationship: emergencyContactRelationship,
+      medicalHistory: medicalHistory,
+      allergies: allergies,
+      currentMedications: currentMedications,
+      insuranceProvider: insuranceProvider,
+      insurancePolicyNumber: insurancePolicyNumber,
+      preferredLanguage: preferredLanguage,
+      bloodType: bloodType,
+      height: height,
+      weight: weight,
+      leadSource: leadSource,
+      source: source,
+      geolocation: geolocation,
+      marketingCampaignId: marketingCampaignId,
+      assignedStaffId: assignedStaffId,
+      registeredByStaffId: registeredByStaffId,
+      registeredByCaregiverId: registeredByCaregiverId,
+      acquisitionSourceId: acquisitionSourceId,
+      leadId: leadId,
+      utmCampaign: utmCampaign,
+      utmSource: utmSource,
+      utmMedium: utmMedium,
+      acquisitionCost: acquisitionCost,
+      acquisitionDate: acquisitionDate,
+      status: status,
+      notes: notes,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
 
   // Helper methods
   String get displayName => fullName;
@@ -206,6 +310,9 @@ class PatientModel extends Equatable {
   @override
   List<Object?> get props => [
         id,
+        patientCode,
+        faydaId,
+        ethiopianDateOfBirth,
         fullName,
         email,
         phoneNumber,
@@ -229,8 +336,19 @@ class PatientModel extends Equatable {
         height,
         weight,
         leadSource,
+        source,
+        geolocation,
         marketingCampaignId,
         assignedStaffId,
+        registeredByStaffId,
+        registeredByCaregiverId,
+        acquisitionSourceId,
+        leadId,
+        utmCampaign,
+        utmSource,
+        utmMedium,
+        acquisitionCost,
+        acquisitionDate,
         status,
         notes,
         createdAt,
@@ -239,6 +357,9 @@ class PatientModel extends Equatable {
 
   PatientModel copyWith({
     int? id,
+    String? patientCode,
+    String? faydaId,
+    String? ethiopianDateOfBirth,
     String? fullName,
     String? email,
     String? phoneNumber,
@@ -262,8 +383,19 @@ class PatientModel extends Equatable {
     double? height,
     double? weight,
     String? leadSource,
+    String? source,
+    String? geolocation,
     int? marketingCampaignId,
     int? assignedStaffId,
+    int? registeredByStaffId,
+    int? registeredByCaregiverId,
+    int? acquisitionSourceId,
+    int? leadId,
+    String? utmCampaign,
+    String? utmSource,
+    String? utmMedium,
+    double? acquisitionCost,
+    String? acquisitionDate,
     String? status,
     String? notes,
     String? createdAt,
@@ -274,6 +406,9 @@ class PatientModel extends Equatable {
   }) {
     return PatientModel(
       id: id ?? this.id,
+      patientCode: patientCode ?? this.patientCode,
+      faydaId: faydaId ?? this.faydaId,
+      ethiopianDateOfBirth: ethiopianDateOfBirth ?? this.ethiopianDateOfBirth,
       fullName: fullName ?? this.fullName,
       email: email ?? this.email,
       phoneNumber: phoneNumber ?? this.phoneNumber,
@@ -297,8 +432,19 @@ class PatientModel extends Equatable {
       height: height ?? this.height,
       weight: weight ?? this.weight,
       leadSource: leadSource ?? this.leadSource,
+      source: source ?? this.source,
+      geolocation: geolocation ?? this.geolocation,
       marketingCampaignId: marketingCampaignId ?? this.marketingCampaignId,
       assignedStaffId: assignedStaffId ?? this.assignedStaffId,
+      registeredByStaffId: registeredByStaffId ?? this.registeredByStaffId,
+      registeredByCaregiverId: registeredByCaregiverId ?? this.registeredByCaregiverId,
+      acquisitionSourceId: acquisitionSourceId ?? this.acquisitionSourceId,
+      leadId: leadId ?? this.leadId,
+      utmCampaign: utmCampaign ?? this.utmCampaign,
+      utmSource: utmSource ?? this.utmSource,
+      utmMedium: utmMedium ?? this.utmMedium,
+      acquisitionCost: acquisitionCost ?? this.acquisitionCost,
+      acquisitionDate: acquisitionDate ?? this.acquisitionDate,
       status: status ?? this.status,
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,

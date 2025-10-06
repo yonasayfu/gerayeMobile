@@ -81,7 +81,7 @@ class AppRoutes {
 
   // Messaging & Communication
   static const String messages = '/messages';
-  static const String chat = '/messages/chat/:userId';
+  static const String chat = '/messages/chat/:conversationId';
   static const String notifications = '/notifications';
 
   // Healthcare Analytics
@@ -122,7 +122,7 @@ class AppRoutes {
 final routerProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authProvider);
   final persona = ref.watch(mobilePersonaProvider);
-  
+
   return GoRouter(
     initialLocation: AppRoutes.splash,
     debugLogDiagnostics: true,
@@ -131,9 +131,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isLoading = authState.isLoading;
       final modules = authState.user?.modules ?? const [];
       final hasMobileAccess = persona != MobilePersona.unsupported;
-      
-      print('🚦 ROUTER: location=${state.matchedLocation}, isAuth=$isAuthenticated, isLoading=$isLoading, persona=$persona');
-      
+
+      print(
+        '🚦 ROUTER: location=${state.matchedLocation}, isAuth=$isAuthenticated, isLoading=$isLoading, persona=$persona',
+      );
+
       // Show splash while loading
       if (isLoading) {
         return AppRoutes.splash;
@@ -148,7 +150,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (isAuthenticated && state.matchedLocation == AppRoutes.splash) {
         return AppRoutes.home;
       }
-      
+
       // Define public routes (accessible without authentication)
       final publicRoutes = [
         AppRoutes.splash,
@@ -156,26 +158,29 @@ final routerProvider = Provider<GoRouter>((ref) {
         AppRoutes.register,
         AppRoutes.forgotPassword,
       ];
-      
+
       final isPublicRoute = publicRoutes.contains(state.matchedLocation);
-      
+
       // Redirect to login if not authenticated and trying to access private route
       if (!isAuthenticated && !isPublicRoute) {
         return AppRoutes.login;
       }
-      
+
       // Redirect to home if authenticated and trying to access auth routes
-      if (isAuthenticated && (state.matchedLocation == AppRoutes.login ||
-          state.matchedLocation == AppRoutes.register)) {
+      if (isAuthenticated &&
+          (state.matchedLocation == AppRoutes.login ||
+              state.matchedLocation == AppRoutes.register)) {
         return AppRoutes.home;
       }
 
-      if (isAuthenticated && !hasMobileAccess &&
+      if (isAuthenticated &&
+          !hasMobileAccess &&
           state.matchedLocation != AppRoutes.unsupportedRole) {
         return AppRoutes.unsupportedRole;
       }
 
-      if (isAuthenticated && hasMobileAccess &&
+      if (isAuthenticated &&
+          hasMobileAccess &&
           state.matchedLocation == AppRoutes.unsupportedRole) {
         return AppRoutes.home;
       }
@@ -199,7 +204,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: 'splash',
         builder: (context, state) => const SplashPage(),
       ),
-      
+
       // Authentication routes
       GoRoute(
         path: AppRoutes.login,
@@ -239,7 +244,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: 'unsupported-role',
         builder: (context, state) => const UnsupportedRolePage(),
       ),
-      
+
       // Main app routes
       GoRoute(
         path: AppRoutes.home,
@@ -374,7 +379,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: 'my-schedule',
         builder: (context, state) => const StaffSchedulePage(),
       ),
-      
+
       // Messages routes
       GoRoute(
         path: AppRoutes.messages,
@@ -382,14 +387,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const ConversationsPage(),
         routes: [
           GoRoute(
-            path: 'chat/:userId',
+            path: 'chat/:conversationId',
             name: 'chat',
             builder: (context, state) {
-              final userId = state.pathParameters['userId']!;
-              final userName = state.uri.queryParameters['userName'];
+              final conversationId = state.pathParameters['conversationId']!;
+              final conversationName =
+                  state.uri.queryParameters['conversationName'];
               return ChatPage(
-                userId: userId,
-                userName: userName,
+                conversationId: conversationId,
+                conversationName: conversationName,
               );
             },
           ),
@@ -464,7 +470,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SettingsPage(),
       ),
     ],
-    
+
     // Error page
     errorBuilder: (context, state) => Scaffold(
       appBar: AppBar(title: const Text('Error')),
@@ -472,11 +478,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
-              Icons.error_outline,
-              size: 64,
-              color: Colors.red,
-            ),
+            const Icon(Icons.error_outline, size: 64, color: Colors.red),
             const SizedBox(height: 16),
             Text(
               'Page not found',
@@ -625,10 +627,16 @@ class AppNavigation {
     context.push('/users/$userId');
   }
 
-  static void toChat(BuildContext context, String userId, {String? userName}) {
+  static void toChat(
+    BuildContext context,
+    String conversationId, {
+    String? conversationName,
+  }) {
     final uri = Uri(
-      path: '/messages/chat/$userId',
-      queryParameters: userName != null ? {'userName': userName} : null,
+      path: '/messages/chat/$conversationId',
+      queryParameters: conversationName != null
+          ? {'conversationName': conversationName}
+          : null,
     );
     context.push(uri.toString());
   }

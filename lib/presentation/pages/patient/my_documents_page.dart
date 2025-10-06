@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/dio_client.dart';
 import '../../../core/di/injection.dart';
@@ -45,8 +46,11 @@ class MyDocumentsPage extends ConsumerWidget {
               return ListTile(
                 leading: const Icon(Icons.description_outlined),
                 title: Text(title),
-                subtitle: Text([type, date].where((s) => s.isNotEmpty).join(' • ')),
-                onTap: () {},
+                subtitle: Text(
+                  [type, date].where((s) => s.isNotEmpty).join(' • '),
+                ),
+                trailing: const Icon(Icons.open_in_new_rounded),
+                onTap: () => _openDocument(context, doc),
               );
             },
           );
@@ -54,5 +58,36 @@ class MyDocumentsPage extends ConsumerWidget {
       ),
     );
   }
-}
 
+  Future<void> _openDocument(
+    BuildContext context,
+    Map<String, dynamic> document,
+  ) async {
+    final rawUrl =
+        document['download_url'] ??
+        document['url'] ??
+        document['link'] ??
+        document['file_url'];
+    if (rawUrl is! String || rawUrl.isEmpty) {
+      _showUnavailableMessage(context);
+      return;
+    }
+
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) {
+      _showUnavailableMessage(context);
+      return;
+    }
+
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched) {
+      _showUnavailableMessage(context);
+    }
+  }
+
+  void _showUnavailableMessage(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Document download link unavailable.')),
+    );
+  }
+}

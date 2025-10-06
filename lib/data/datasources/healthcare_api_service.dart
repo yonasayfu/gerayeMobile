@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 import 'package:injectable/injectable.dart';
@@ -8,13 +7,19 @@ import '../models/visit_service_model.dart';
 import '../models/staff_model.dart';
 import '../models/api_response_model.dart';
 import '../models/pagination_model.dart';
+import '../models/inventory_item_model.dart';
+import '../models/inventory_request_model.dart';
+import '../models/marketing_campaign_model.dart';
+import '../models/marketing_lead_model.dart';
+import '../models/marketing_analytics_model.dart';
 
 part 'healthcare_api_service.g.dart';
 
 @RestApi()
 abstract class HealthcareApiService {
   @factoryMethod
-  factory HealthcareApiService(Dio dio, {String baseUrl}) = _HealthcareApiService;
+  factory HealthcareApiService(Dio dio, {String baseUrl}) =
+      _HealthcareApiService;
 
   // Patient APIs
   @GET('/patients')
@@ -30,11 +35,12 @@ abstract class HealthcareApiService {
   @GET('/patients/{id}')
   Future<ApiResponse<PatientModel>> getPatient(@Path('id') int id);
 
-
   @POST('/patients')
-  Future<ApiResponse<PatientModel>> createPatient(@Body() Map<String, dynamic> patient);
+  Future<ApiResponse<PatientModel>> createPatient(
+    @Body() Map<String, dynamic> patient,
+  );
 
-  @PUT('/patients/{id}')
+  @PATCH('/patients/{id}')
   Future<ApiResponse<PatientModel>> updatePatient(
     @Path('id') int id,
     @Body() Map<String, dynamic> patient,
@@ -52,6 +58,7 @@ abstract class HealthcareApiService {
     @Query('staff_id') int? staffId,
     @Query('status') String? status,
     @Query('service_type') String? serviceType,
+    @Query('priority') String? priority,
     @Query('start_date') String? startDate,
     @Query('end_date') String? endDate,
   });
@@ -60,9 +67,11 @@ abstract class HealthcareApiService {
   Future<ApiResponse<VisitServiceModel>> getVisitService(@Path('id') int id);
 
   @POST('/visit-services')
-  Future<ApiResponse<VisitServiceModel>> createVisitService(@Body() Map<String, dynamic> visitService);
+  Future<ApiResponse<VisitServiceModel>> createVisitService(
+    @Body() Map<String, dynamic> visitService,
+  );
 
-  @PUT('/visit-services/{id}')
+  @PATCH('/visit-services/{id}')
   Future<ApiResponse<VisitServiceModel>> updateVisitService(
     @Path('id') int id,
     @Body() Map<String, dynamic> visitService,
@@ -86,6 +95,12 @@ abstract class HealthcareApiService {
     @Body() Map<String, dynamic> completionData,
   );
 
+  @POST('/visit-services/{id}/cancel')
+  Future<ApiResponse<dynamic>> cancelVisit(
+    @Path('id') int id,
+    @Body() Map<String, dynamic> cancelData,
+  );
+
   // Staff APIs
   @GET('/staff')
   Future<ApiResponse<PaginationModel<StaffModel>>> getStaff({
@@ -100,7 +115,7 @@ abstract class HealthcareApiService {
   @GET('/staff/{id}')
   Future<ApiResponse<StaffModel>> getStaffMember(@Path('id') int id);
 
-  @PUT('/staff/{id}/availability')
+  @PATCH('/staff/{id}')
   Future<ApiResponse<StaffModel>> updateStaffAvailability(
     @Path('id') int id,
     @Body() Map<String, dynamic> availabilityData,
@@ -115,32 +130,50 @@ abstract class HealthcareApiService {
 
   // Marketing APIs
   @GET('/marketing/campaigns')
-  Future<ApiResponse<PaginationModel<dynamic>>> getMarketingCampaigns({
+  Future<ApiResponse<PaginationModel<MarketingCampaignModel>>> getMarketingCampaigns({
     @Query('page') int? page,
     @Query('per_page') int? perPage,
+    @Query('search') String? search,
     @Query('status') String? status,
+    @Query('platform_id') int? platformId,
+    @Query('assigned_staff_id') int? assignedStaffId,
+    @Query('start_date') String? startDate,
+    @Query('end_date') String? endDate,
+    @Query('sort_by') String? sortBy,
+    @Query('sort_order') String? sortOrder,
   });
 
   @GET('/marketing/leads')
-  Future<ApiResponse<PaginationModel<dynamic>>> getMarketingLeads({
+  Future<ApiResponse<PaginationModel<MarketingLeadModel>>> getMarketingLeads({
     @Query('page') int? page,
     @Query('per_page') int? perPage,
+    @Query('search') String? search,
     @Query('status') String? status,
+    @Query('campaign_id') int? campaignId,
     @Query('source') String? source,
+    @Query('converted') bool? converted,
   });
 
   @POST('/marketing/leads')
-  Future<ApiResponse<dynamic>> createLead(@Body() Map<String, dynamic> lead);
+  Future<ApiResponse<MarketingLeadModel>> createLead(
+    @Body() Map<String, dynamic> lead,
+  );
 
   @POST('/marketing/leads/{id}/convert')
-  Future<ApiResponse<PatientModel>> convertLead(
+  Future<ApiResponse<dynamic>> convertLead(
     @Path('id') int id,
     @Body() Map<String, dynamic> conversionData,
   );
 
+  @GET('/marketing/analytics')
+  Future<ApiResponse<MarketingAnalyticsModel>> getMarketingAnalytics({
+    @Query('start_date') String? startDate,
+    @Query('end_date') String? endDate,
+  });
+
   // Inventory APIs
   @GET('/inventory/items')
-  Future<ApiResponse<PaginationModel<dynamic>>> getInventoryItems({
+  Future<ApiResponse<PaginationModel<InventoryItemModel>>> getInventoryItems({
     @Query('page') int? page,
     @Query('per_page') int? perPage,
     @Query('search') String? search,
@@ -156,14 +189,19 @@ abstract class HealthcareApiService {
   );
 
   @GET('/inventory/requests')
-  Future<ApiResponse<PaginationModel<dynamic>>> getInventoryRequests({
+  Future<ApiResponse<PaginationModel<InventoryRequestModel>>> getInventoryRequests({
     @Query('page') int? page,
     @Query('per_page') int? perPage,
     @Query('status') String? status,
+    @Query('requester_id') int? requesterId,
+    @Query('start_date') String? startDate,
+    @Query('end_date') String? endDate,
   });
 
   @POST('/inventory/requests')
-  Future<ApiResponse<dynamic>> createInventoryRequest(@Body() Map<String, dynamic> request);
+  Future<ApiResponse<dynamic>> createInventoryRequest(
+    @Body() Map<String, dynamic> request,
+  );
 
   // Insurance APIs
   @GET('/insurance/policies')
@@ -185,7 +223,9 @@ abstract class HealthcareApiService {
   });
 
   @POST('/insurance/claims')
-  Future<ApiResponse<dynamic>> createInsuranceClaim(@Body() Map<String, dynamic> claim);
+  Future<ApiResponse<dynamic>> createInsuranceClaim(
+    @Body() Map<String, dynamic> claim,
+  );
 
   // Analytics APIs
   @GET('/analytics/dashboard')
@@ -219,13 +259,19 @@ abstract class HealthcareApiService {
 
   // Bulk Operations APIs
   @POST('/bulk/patients')
-  Future<ApiResponse<dynamic>> bulkCreatePatients(@Body() Map<String, dynamic> data);
+  Future<ApiResponse<dynamic>> bulkCreatePatients(
+    @Body() Map<String, dynamic> data,
+  );
 
   @PUT('/bulk/patients')
-  Future<ApiResponse<dynamic>> bulkUpdatePatients(@Body() Map<String, dynamic> data);
+  Future<ApiResponse<dynamic>> bulkUpdatePatients(
+    @Body() Map<String, dynamic> data,
+  );
 
   @POST('/bulk/export')
-  Future<ApiResponse<dynamic>> bulkExport(@Body() Map<String, dynamic> exportData);
+  Future<ApiResponse<dynamic>> bulkExport(
+    @Body() Map<String, dynamic> exportData,
+  );
 
   // Messaging APIs
   @GET('/messages/threads')
@@ -259,8 +305,9 @@ abstract class HealthcareApiService {
   Future<ApiResponse<String>> markNotificationAsRead(@Path('id') int id);
 
   @POST('/push-tokens')
-  Future<ApiResponse<String>> registerPushToken(@Body() Map<String, dynamic> tokenData);
-
+  Future<ApiResponse<String>> registerPushToken(
+    @Body() Map<String, dynamic> tokenData,
+  );
 
   // File Upload APIs (temporarily disabled in interface for build)
 }

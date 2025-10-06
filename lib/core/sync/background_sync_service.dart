@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:isolate';
 import 'package:injectable/injectable.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import '../database/database_service.dart';
 import '../di/injection.dart';
+import '../storage/local_storage_service.dart';
 import '../storage/secure_storage_service.dart';
 import 'sync_service.dart';
 
@@ -14,14 +14,24 @@ class BackgroundSyncService {
   static const String _syncTaskName = 'background_sync_task';
   static const String _periodicSyncTaskName = 'periodic_sync_task';
   static const String _immediateSyncUniqueName = 'immediate_sync';
+  static const String _backoffKey = 'sync_backoff_attempts';
+  static const int _baseBackoffMinutes = 5;
+  static const int _maxBackoffMinutes = 120;
 
   final SyncService _syncService;
   final Connectivity _connectivity;
+  final LocalStorageService _localStorage;
+  final SecureStorageService _secureStorage;
   bool _isInitialized = false;
 
   StreamSubscription<ConnectivityResult>? _connectivitySubscription;
 
-  BackgroundSyncService(this._syncService, this._connectivity);
+  BackgroundSyncService(
+    this._syncService,
+    this._connectivity,
+    this._localStorage,
+    this._secureStorage,
+  );
 
   Future<void> initialize() async {
     if (_isInitialized) return;
@@ -31,15 +41,16 @@ class BackgroundSyncService {
       isInDebugMode: false, // Set to true for debugging
     );
 
-    _connectivitySubscription =
-        _connectivity.onConnectivityChanged.listen(_onConnectivityChanged);
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
+      _onConnectivityChanged,
+    );
     _isInitialized = true;
   }
 
   void _onConnectivityChanged(ConnectivityResult result) async {
     if (result != ConnectivityResult.none) {
       // Only trigger sync when authenticated
-      final token = await getIt<SecureStorageService>().getToken();
+      final token = await _secureStorage.getToken();
       if (token != null && token.isNotEmpty) {
         await scheduleImmediateSync();
       }
@@ -48,9 +59,14 @@ class BackgroundSyncService {
 
   Future<void> scheduleImmediateSync() async {
     // Do not schedule if not authenticated
-    final token = await getIt<SecureStorageService>().getToken();
+    final token = await _secureStorage.getToken();
     if (token == null || token.isEmpty) return;
 
+    if (await _syncService.isSyncInProgress) {
+      return;
+    }
+
+    await _resetBackoffAttempts();
     await Workmanager().registerOneOffTask(
       _immediateSyncUniqueName,
       _syncTaskName,
@@ -67,7 +83,7 @@ class BackgroundSyncService {
 
   Future<void> schedulePeriodicSync() async {
     // Do not schedule if not authenticated
-    final token = await getIt<SecureStorageService>().getToken();
+    final token = await _secureStorage.getToken();
     if (token == null || token.isEmpty) return;
 
     await Workmanager().registerPeriodicTask(
@@ -97,6 +113,54 @@ class BackgroundSyncService {
     _connectivitySubscription?.cancel();
     _isInitialized = false;
   }
+
+  Future<void> scheduleBackoffRetry() async {
+    final token = await _secureStorage.getToken();
+    if (token == null || token.isEmpty) {
+      await _resetBackoffAttempts();
+      return;
+    }
+
+    final attempts = await _incrementBackoffAttempts();
+    final delayMinutes = _calculateBackoffMinutes(attempts);
+
+    await Workmanager().registerOneOffTask(
+      'backoff_sync_$attempts',
+      _syncTaskName,
+      existingWorkPolicy: ExistingWorkPolicy.replace,
+      initialDelay: Duration(minutes: delayMinutes),
+      constraints: Constraints(
+        networkType: NetworkType.connected,
+        requiresBatteryNotLow: true,
+        requiresStorageNotLow: true,
+      ),
+    );
+
+    if (delayMinutes >= 30) {
+      print('Background sync delayed: retrying in $delayMinutes minutes');
+    }
+  }
+
+  Future<void> resetBackoff() => _resetBackoffAttempts();
+
+  Future<int> _incrementBackoffAttempts() async {
+    final current = _localStorage.getInt(_backoffKey) ?? 0;
+    final next = current + 1;
+    await _localStorage.setInt(_backoffKey, next);
+    return next;
+  }
+
+  Future<void> _resetBackoffAttempts() async {
+    await _localStorage.setInt(_backoffKey, 0);
+  }
+
+  int _calculateBackoffMinutes(int attempts) {
+    final multiplier = attempts <= 0 ? 0 : (1 << (attempts - 1));
+    final rawDelay = attempts <= 0
+        ? _baseBackoffMinutes
+        : _baseBackoffMinutes * multiplier;
+    return rawDelay.clamp(_baseBackoffMinutes, _maxBackoffMinutes);
+  }
 }
 
 // Top-level function for background execution
@@ -106,15 +170,39 @@ void callbackDispatcher() {
     try {
       // Initialize dependency injection for background isolate
       await configureDependencies();
-      
+
       final syncService = getIt<SyncService>();
-      
+
       switch (task) {
         case BackgroundSyncService._syncTaskName:
         case BackgroundSyncService._periodicSyncTaskName:
+          final backgroundService = getIt<BackgroundSyncService>();
+          final secureStorage = getIt<SecureStorageService>();
+          final token = await secureStorage.getToken();
+
+          if (token == null || token.isEmpty) {
+            await backgroundService.resetBackoff();
+            await backgroundService.cancelAllSyncTasks();
+            return true;
+          }
+
+          final connectivity = getIt<Connectivity>();
+          final connectivityResult = await connectivity.checkConnectivity();
+          if (connectivityResult == ConnectivityResult.none) {
+            await backgroundService.scheduleBackoffRetry();
+            return true;
+          }
+
           final result = await syncService.syncAll();
           print('Background sync completed: ${result.success}');
-          return result.success;
+
+          if (result.success) {
+            await backgroundService.resetBackoff();
+            return true;
+          } else {
+            await backgroundService.scheduleBackoffRetry();
+            return false;
+          }
         default:
           return false;
       }
@@ -129,7 +217,8 @@ void callbackDispatcher() {
 @singleton
 class ConnectivityService {
   final Connectivity _connectivity;
-  final StreamController<bool> _connectionStatusController = StreamController<bool>.broadcast();
+  final StreamController<bool> _connectionStatusController =
+      StreamController<bool>.broadcast();
 
   ConnectivityService(this._connectivity) {
     _initConnectivity();
@@ -149,7 +238,7 @@ class ConnectivityService {
   void _updateConnectionStatus(ConnectivityResult result) {
     final wasConnected = _isConnected;
     _isConnected = result != ConnectivityResult.none;
-    
+
     if (_isConnected != wasConnected) {
       _connectionStatusController.add(_isConnected);
     }
@@ -197,76 +286,11 @@ class OfflineQueueManager {
     Map<String, dynamic> data,
   ) async {
     await _syncService.queueOperation(tableName, operation, data);
-    
+
     // If online, try to sync immediately
     if (_connectivityService.isConnected) {
       await _backgroundSyncService.scheduleImmediateSync();
     }
-  }
-}
-
-// Conflict resolution strategies
-enum ConflictStrategy {
-  serverWins,
-  clientWins,
-  lastWriteWins,
-  merge,
-  manual,
-}
-
-// Conflict resolution service
-@singleton
-class ConflictResolutionService {
-
-  Future<Map<String, dynamic>> resolveConflict(
-    Map<String, dynamic> localData,
-    Map<String, dynamic> serverData,
-    ConflictStrategy strategy,
-  ) async {
-    switch (strategy) {
-      case ConflictStrategy.serverWins:
-        return serverData;
-      
-      case ConflictStrategy.clientWins:
-        return localData;
-      
-      case ConflictStrategy.lastWriteWins:
-        final localUpdated = DateTime.parse(localData['updated_at']);
-        final serverUpdated = DateTime.parse(serverData['updated_at']);
-        return serverUpdated.isAfter(localUpdated) ? serverData : localData;
-      
-      case ConflictStrategy.merge:
-        return _mergeData(localData, serverData);
-      
-      case ConflictStrategy.manual:
-        // Store conflict for manual resolution
-        await _storeConflictForManualResolution(localData, serverData);
-        return serverData; // Use server data temporarily
-    }
-  }
-
-  Map<String, dynamic> _mergeData(
-    Map<String, dynamic> localData,
-    Map<String, dynamic> serverData,
-  ) {
-    final merged = Map<String, dynamic>.from(serverData);
-    
-    // Merge non-conflicting fields
-    localData.forEach((key, value) {
-      if (!serverData.containsKey(key) || serverData[key] == null) {
-        merged[key] = value;
-      }
-    });
-    
-    return merged;
-  }
-
-  Future<void> _storeConflictForManualResolution(
-    Map<String, dynamic> localData,
-    Map<String, dynamic> serverData,
-  ) async {
-    // Store conflict in database for manual resolution
-    // This would be implemented based on your UI requirements
   }
 }
 
@@ -281,13 +305,13 @@ class DataIntegrityService {
     try {
       // Check for orphaned records
       await _checkOrphanedRecords();
-      
+
       // Check for data consistency
       await _checkDataConsistency();
-      
+
       // Check for corrupted data
       await _checkCorruptedData();
-      
+
       return true;
     } catch (e) {
       print('Data integrity check failed: $e');
@@ -351,12 +375,15 @@ class DataIntegrityService {
     if (invalidDates.isNotEmpty) {
       // Fix invalid dates
       final now = DateTime.now().toIso8601String();
-      await _databaseService.rawUpdate('''
+      await _databaseService.rawUpdate(
+        '''
         UPDATE users 
         SET created_at = ?, updated_at = ?
         WHERE created_at IS NULL OR updated_at IS NULL
         OR created_at = '' OR updated_at = ''
-      ''', [now, now]);
+      ''',
+        [now, now],
+      );
     }
   }
 

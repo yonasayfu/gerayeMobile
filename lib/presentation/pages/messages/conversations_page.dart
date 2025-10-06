@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/router/app_router.dart';
 import '../../../domain/entities/message.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/message_provider.dart';
 import '../../widgets/common/app_empty_state.dart';
 import '../../widgets/common/app_error_widget.dart';
 import '../../widgets/common/app_loading.dart';
@@ -35,9 +36,12 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
   }
 
   void _onScroll() {
-    if (_scrollController.position.pixels >= 
+    if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 200) {
-      // Load more conversations
+      final state = ref.read(conversationListProvider);
+      if (state.hasMore && !state.isLoadingMore) {
+        ref.read(conversationListProvider.notifier).load();
+      }
     }
   }
 
@@ -45,6 +49,8 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final currentUser = authState.user;
+    final conversationState = ref.watch(conversationListProvider);
+    final conversationNotifier = ref.read(conversationListProvider.notifier);
 
     return Scaffold(
       appBar: AppBar(
@@ -83,7 +89,11 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
 
           // Conversations List
           Expanded(
-            child: _buildConversationsList(currentUser),
+            child: _buildConversationsList(
+              state: conversationState,
+              notifier: conversationNotifier,
+              currentUser: currentUser,
+            ),
           ),
         ],
       ),
@@ -94,23 +104,56 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     );
   }
 
-  Widget _buildConversationsList(user) {
-    // Mock conversations for now - replace with actual provider
-    final mockConversations = _getMockConversations();
+  Widget _buildConversationsList({
+    required ConversationListState state,
+    required ConversationListNotifier notifier,
+    required user,
+  }) {
+    if (state.isInitialLoading) {
+      return const AppLoading();
+    }
 
-    if (mockConversations.isEmpty) {
+    if (state.error != null && state.conversations.isEmpty) {
+      return AppErrorWidget(message: state.error!, onRetry: notifier.load);
+    }
+
+    if (state.showEmpty) {
       return const EmptyConversations();
     }
 
+    final query = (state.searchQuery ?? '').toLowerCase();
+    var conversations = state.conversations;
+    if (query.isNotEmpty) {
+      conversations = conversations.where((conversation) {
+        final titleMatch = conversation.displayTitle.toLowerCase().contains(
+          query,
+        );
+        final lastMessageMatch =
+            (conversation.lastMessage?.content.toLowerCase().contains(query) ??
+            false);
+        return titleMatch || lastMessageMatch;
+      }).toList();
+    }
+
+    final shouldShowLoader = state.hasMore && state.isLoadingMore;
+    final itemCount = shouldShowLoader
+        ? conversations.length + 1
+        : conversations.length;
+
     return RefreshIndicator(
-      onRefresh: () async {
-        // Refresh conversations
-      },
+      onRefresh: notifier.refresh,
       child: ListView.builder(
         controller: _scrollController,
-        itemCount: mockConversations.length,
+        itemCount: itemCount,
         itemBuilder: (context, index) {
-          final conversation = mockConversations[index];
+          if (index >= conversations.length) {
+            return const Padding(
+              padding: EdgeInsets.all(16.0),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+
+          final conversation = conversations[index];
           return _buildConversationTile(conversation, user);
         },
       ),
@@ -126,10 +169,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
       child: ListTile(
         leading: Stack(
           children: [
-            UserAvatar(
-              user: otherParticipant,
-              size: AvatarSize.medium,
-            ),
+            UserAvatar(user: otherParticipant, size: AvatarSize.medium),
             if (conversation.hasUnreadMessages)
               Positioned(
                 right: 0,
@@ -152,24 +192,16 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
               child: Text(
                 conversation.displayTitle,
                 style: TextStyle(
-                  fontWeight: conversation.hasUnreadMessages 
-                      ? FontWeight.bold 
+                  fontWeight: conversation.hasUnreadMessages
+                      ? FontWeight.bold
                       : FontWeight.normal,
                 ),
               ),
             ),
             if (conversation.isPinned)
-              Icon(
-                Icons.push_pin,
-                size: 16,
-                color: theme.colorScheme.primary,
-              ),
+              Icon(Icons.push_pin, size: 16, color: theme.colorScheme.primary),
             if (conversation.isMuted)
-              Icon(
-                Icons.volume_off,
-                size: 16,
-                color: Colors.grey[600],
-              ),
+              Icon(Icons.volume_off, size: 16, color: Colors.grey[600]),
           ],
         ),
         subtitle: Column(
@@ -181,8 +213,8 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontWeight: conversation.hasUnreadMessages 
-                      ? FontWeight.w600 
+                  fontWeight: conversation.hasUnreadMessages
+                      ? FontWeight.w600
                       : FontWeight.normal,
                 ),
               ),
@@ -191,16 +223,18 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
             Row(
               children: [
                 Text(
-                  _formatTime(conversation.lastActivityAt ?? conversation.updatedAt),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[600],
+                  _formatTime(
+                    conversation.lastActivityAt ?? conversation.updatedAt,
                   ),
+                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                 ),
                 if (conversation.hasUnreadMessages) ...[
                   const Spacer(),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.primary,
                       borderRadius: BorderRadius.circular(12),
@@ -219,39 +253,11 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
             ),
           ],
         ),
-        trailing: PopupMenuButton(
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: 'pin',
-              child: ListTile(
-                leading: Icon(conversation.isPinned ? Icons.push_pin_outlined : Icons.push_pin),
-                title: Text(conversation.isPinned ? 'Unpin' : 'Pin'),
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-            PopupMenuItem(
-              value: 'mute',
-              child: ListTile(
-                leading: Icon(conversation.isMuted ? Icons.volume_up : Icons.volume_off),
-                title: Text(conversation.isMuted ? 'Unmute' : 'Mute'),
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-            const PopupMenuItem(
-              value: 'delete',
-              child: ListTile(
-                leading: Icon(Icons.delete, color: Colors.red),
-                title: Text('Delete', style: TextStyle(color: Colors.red)),
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ],
-          onSelected: (value) => _handleConversationAction(value, conversation),
-        ),
+        trailing: const Icon(Icons.chevron_right_rounded),
         onTap: () => AppNavigation.toChat(
-          context, 
+          context,
           conversation.id.toString(),
-          userName: conversation.displayTitle,
+          conversationName: conversation.displayTitle,
         ),
       ),
     );
@@ -291,45 +297,8 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     }
   }
 
-  void _handleConversationAction(String action, Conversation conversation) {
-    switch (action) {
-      case 'pin':
-        // Toggle pin status
-        break;
-      case 'mute':
-        // Toggle mute status
-        break;
-      case 'delete':
-        _showDeleteConfirmation(conversation);
-        break;
-    }
-  }
-
-  void _showDeleteConfirmation(Conversation conversation) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Conversation'),
-        content: Text('Are you sure you want to delete this conversation with ${conversation.displayTitle}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              // Delete conversation
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _showSearchDialog() {
+    final notifier = ref.read(conversationListProvider.notifier);
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -340,7 +309,10 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
             hintText: 'Enter search term...',
             border: OutlineInputBorder(),
           ),
-          onChanged: (value) => setState(() {}),
+          onChanged: (value) {
+            notifier.updateSearch(value);
+            setState(() {});
+          },
         ),
         actions: [
           TextButton(
@@ -373,53 +345,5 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
         ],
       ),
     );
-  }
-
-  List<Conversation> _getMockConversations() {
-    // Mock data - replace with actual data from provider
-    return [
-      Conversation(
-        id: 1,
-        title: null,
-        isGroup: false,
-        participants: [], // Add mock participants
-        unreadCount: 3,
-        createdAt: DateTime.now().subtract(const Duration(days: 1)),
-        updatedAt: DateTime.now().subtract(const Duration(minutes: 30)),
-        lastActivityAt: DateTime.now().subtract(const Duration(minutes: 30)),
-        isPinned: true,
-        lastMessage: Message(
-          id: 1,
-          conversationId: 1,
-          senderId: 2,
-          content: 'Hey, how are you doing?',
-          type: MessageType.text,
-          status: MessageStatus.delivered,
-          createdAt: DateTime.now().subtract(const Duration(minutes: 30)),
-          updatedAt: DateTime.now().subtract(const Duration(minutes: 30)),
-        ),
-      ),
-      Conversation(
-        id: 2,
-        title: 'Project Team',
-        isGroup: true,
-        participants: [], // Add mock participants
-        unreadCount: 0,
-        createdAt: DateTime.now().subtract(const Duration(days: 2)),
-        updatedAt: DateTime.now().subtract(const Duration(hours: 2)),
-        lastActivityAt: DateTime.now().subtract(const Duration(hours: 2)),
-        isMuted: true,
-        lastMessage: Message(
-          id: 2,
-          conversationId: 2,
-          senderId: 3,
-          content: 'Meeting at 3 PM',
-          type: MessageType.text,
-          status: MessageStatus.read,
-          createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-          updatedAt: DateTime.now().subtract(const Duration(hours: 2)),
-        ),
-      ),
-    ];
   }
 }

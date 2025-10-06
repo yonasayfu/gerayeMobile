@@ -3,18 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/entities/message.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/message_provider.dart';
+import '../../widgets/common/app_error_widget.dart';
 import '../../widgets/common/app_loading.dart';
 import '../../widgets/common/sync_status_widget.dart';
 import '../../widgets/common/user_avatar.dart';
 
 class ChatPage extends ConsumerStatefulWidget {
-  final String userId;
-  final String? userName;
+  final String conversationId;
+  final String? conversationName;
 
   const ChatPage({
     super.key,
-    required this.userId,
-    this.userName,
+    required this.conversationId,
+    this.conversationName,
   });
 
   @override
@@ -26,12 +28,36 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   final _scrollController = ScrollController();
   final _focusNode = FocusNode();
   bool _isTyping = false;
+  late final int _conversationId;
 
   @override
   void initState() {
     super.initState();
+    _conversationId = int.tryParse(widget.conversationId) ?? 0;
     _scrollController.addListener(_onScroll);
     _messageController.addListener(_onMessageChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _conversationId <= 0) {
+        return;
+      }
+      ref
+          .read(messageThreadProvider(_conversationId).notifier)
+          .markConversationRead();
+    });
+
+    if (_conversationId > 0) {
+      ref.listen<MessageThreadState>(messageThreadProvider(_conversationId), (
+        previous,
+        next,
+      ) {
+        if (!mounted || next.error == null || next.error == previous?.error) {
+          return;
+        }
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(next.error!)));
+      });
+    }
   }
 
   @override
@@ -45,7 +71,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   void _onScroll() {
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 200) {
-      // Load more messages
+      if (_conversationId <= 0) return;
+      final state = ref.read(messageThreadProvider(_conversationId));
+      if (state.hasMore && !state.isLoadingMore) {
+        ref.read(messageThreadProvider(_conversationId).notifier).load();
+      }
     }
   }
 
@@ -63,136 +93,174 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final authState = ref.watch(authProvider);
     final currentUser = authState.user;
 
+    if (_conversationId <= 0) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Messages')),
+        body: const Center(child: Text('Conversation not found.')),
+      );
+    }
+
+    final threadState = ref.watch(messageThreadProvider(_conversationId));
+    final threadNotifier = ref.read(
+      messageThreadProvider(_conversationId).notifier,
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: Row(
           children: [
-            UserAvatar.small(name: widget.userName ?? 'User ${widget.userId}'),
+            UserAvatar.small(
+              name:
+                  widget.conversationName ??
+                  'Conversation ${widget.conversationId}',
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    widget.userName ?? 'User ${widget.userId}',
+                    widget.conversationName ??
+                        'Conversation ${widget.conversationId}',
                     style: const TextStyle(fontSize: 16),
                   ),
                   Text(
                     'Online', // Replace with actual status
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.green[600],
-                    ),
+                    style: TextStyle(fontSize: 12, color: Colors.green[600]),
                   ),
                 ],
               ),
             ),
           ],
         ),
-        actions: [
-          const SyncIndicator(),
-          IconButton(
-            icon: const Icon(Icons.videocam),
-            onPressed: _startVideoCall,
-          ),
-          IconButton(
-            icon: const Icon(Icons.call),
-            onPressed: _startVoiceCall,
-          ),
-          PopupMenuButton(
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'view_profile',
-                child: ListTile(
-                  leading: Icon(Icons.person),
-                  title: Text('View Profile'),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'mute',
-                child: ListTile(
-                  leading: Icon(Icons.volume_off),
-                  title: Text('Mute'),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'clear_chat',
-                child: ListTile(
-                  leading: Icon(Icons.clear_all),
-                  title: Text('Clear Chat'),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-            ],
-            onSelected: _handleMenuAction,
-          ),
-        ],
+        actions: const [SyncIndicator()],
       ),
       body: Column(
         children: [
           // Messages List
           Expanded(
-            child: _buildMessagesList(currentUser),
+            child: _buildMessagesList(
+              currentUser: currentUser,
+              state: threadState,
+              notifier: threadNotifier,
+            ),
           ),
 
           // Message Input
-          _buildMessageInput(),
+          _buildMessageInput(threadState, threadNotifier),
         ],
       ),
     );
   }
 
-  Widget _buildMessagesList(user) {
-    final messages = _getMockMessages();
-    if (messages.isEmpty) {
-      return const Center(child: Text('No messages yet. Start the conversation!'));
+  Widget _buildMessagesList({
+    required user,
+    required MessageThreadState state,
+    required MessageThreadNotifier notifier,
+  }) {
+    if (state.isInitialLoading) {
+      return const AppLoading();
     }
-    return ListView.builder(
-      controller: _scrollController,
-      reverse: true,
-      padding: const EdgeInsets.all(16),
-      itemCount: messages.length,
-      itemBuilder: (context, index) {
-        final message = messages[index];
-        final isMe = message.senderId == 1; // Assume current user ID is 1
-        return _buildMessageBubble(message, isMe);
-      },
+
+    if (state.error != null && state.messages.isEmpty) {
+      return AppErrorWidget(message: state.error!, onRetry: notifier.load);
+    }
+
+    if (state.showEmpty) {
+      return const Center(
+        child: Text('No messages yet. Start the conversation!'),
+      );
+    }
+
+    final messages = state.messages;
+    final itemCount = messages.length + (state.isLoadingMore ? 1 : 0);
+
+    return RefreshIndicator(
+      onRefresh: notifier.refresh,
+      child: ListView.builder(
+        controller: _scrollController,
+        reverse: true,
+        padding: const EdgeInsets.all(16),
+        itemCount: itemCount,
+        itemBuilder: (context, index) {
+          if (state.isLoadingMore && index == itemCount - 1) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+
+          final message = messages[index];
+          final isMe = user?.id != null && message.senderId == user!.id;
+          return _buildMessageBubble(message, isMe);
+        },
+      ),
     );
   }
 
   Widget _buildMessageBubble(Message message, bool isMe) {
     final theme = Theme.of(context);
+    final isPending = message.status == MessageStatus.sending;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        mainAxisAlignment: isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: isMe
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         children: [
           Flexible(
             child: Container(
-              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.75,
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: isMe ? theme.colorScheme.primary : theme.colorScheme.surfaceVariant,
+                color: isMe
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.surfaceVariant,
                 borderRadius: BorderRadius.circular(20).copyWith(
-                  bottomLeft: isMe ? const Radius.circular(20) : const Radius.circular(4),
-                  bottomRight: isMe ? const Radius.circular(4) : const Radius.circular(20),
+                  bottomLeft: isMe
+                      ? const Radius.circular(20)
+                      : const Radius.circular(4),
+                  bottomRight: isMe
+                      ? const Radius.circular(4)
+                      : const Radius.circular(20),
                 ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(message.content, style: TextStyle(
-                    color: isMe ? theme.colorScheme.onPrimary : theme.colorScheme.onSurfaceVariant,
-                  )),
+                  Text(
+                    message.content,
+                    style: TextStyle(
+                      color: isMe
+                          ? theme.colorScheme.onPrimary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                   const SizedBox(height: 4),
-                  Text(_formatMessageTime(message.createdAt), style: TextStyle(
-                    fontSize: 11,
-                    color: isMe
-                        ? theme.colorScheme.onPrimary.withOpacity(0.7)
-                        : theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
-                  )),
+                  Text(
+                    _formatMessageTime(message.createdAt),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isMe
+                          ? theme.colorScheme.onPrimary.withOpacity(0.7)
+                          : theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
+                    ),
+                  ),
+                  if (isPending) const SizedBox(height: 4),
+                  if (isPending)
+                    Text(
+                      'Sending…',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isMe
+                            ? theme.colorScheme.onPrimary.withOpacity(0.6)
+                            : theme.colorScheme.onSurfaceVariant.withOpacity(
+                                0.6,
+                              ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -202,8 +270,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     );
   }
 
-  Widget _buildMessageInput() {
+  Widget _buildMessageInput(
+    MessageThreadState state,
+    MessageThreadNotifier notifier,
+  ) {
     final theme = Theme.of(context);
+    final canSend = _isTyping && !state.isSending;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -212,27 +284,49 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       ),
       child: Row(
         children: [
-          IconButton(icon: const Icon(Icons.attach_file), onPressed: _showAttachmentOptions),
+          IconButton(
+            icon: const Icon(Icons.attach_file),
+            onPressed: _showAttachmentOptions,
+            tooltip: 'Add attachment',
+          ),
           Expanded(
             child: TextField(
               controller: _messageController,
               focusNode: _focusNode,
               decoration: InputDecoration(
                 hintText: 'Type a message...',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(25), borderSide: BorderSide.none),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(25),
+                  borderSide: BorderSide.none,
+                ),
                 filled: true,
                 fillColor: theme.colorScheme.surfaceVariant,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
               ),
               maxLines: null,
               textCapitalization: TextCapitalization.sentences,
-              onSubmitted: (_) => _sendMessage(),
+              onSubmitted: (_) {
+                if (canSend) {
+                  _sendMessage(notifier);
+                }
+              },
             ),
           ),
           const SizedBox(width: 8),
           FloatingActionButton.small(
-            onPressed: _isTyping ? _sendMessage : _recordVoiceMessage,
-            child: Icon(_isTyping ? Icons.send : Icons.mic),
+            onPressed: state.isSending || !canSend
+                ? null
+                : () => _sendMessage(notifier),
+            child: state.isSending
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.send),
           ),
         ],
       ),
@@ -243,16 +337,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     return '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
   }
 
-  void _sendMessage() {
+  void _sendMessage(MessageThreadNotifier notifier) {
     final text = _messageController.text.trim();
-    if (text.isEmpty) return;
-    print('Sending message: $text');
+    if (text.isEmpty || _conversationId <= 0) return;
+    notifier.sendMessage(text);
     _messageController.clear();
     _focusNode.requestFocus();
-  }
-
-  void _recordVoiceMessage() {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Voice recording coming soon')));
   }
 
   void _showAttachmentOptions() {
@@ -263,22 +353,19 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(leading: const Icon(Icons.photo_camera), title: const Text('Camera'), onTap: () => Navigator.pop(context)),
-            ListTile(leading: const Icon(Icons.photo_library), title: const Text('Gallery'), onTap: () => Navigator.pop(context)),
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('Camera'),
+              onTap: () => Navigator.pop(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Gallery'),
+              onTap: () => Navigator.pop(context),
+            ),
           ],
         ),
       ),
     );
-  }
-
-  void _startVideoCall() => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Video call coming soon')));
-  void _startVoiceCall() => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Voice call coming soon')));
-  void _handleMenuAction(String action) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$action coming soon')));
-
-  List<Message> _getMockMessages() {
-    return [
-      Message(id: 1, conversationId: 1, senderId: 2, content: 'Hey there! How are you doing?', type: MessageType.text, status: MessageStatus.read, createdAt: DateTime.now().subtract(const Duration(hours: 2)), updatedAt: DateTime.now().subtract(const Duration(hours: 2))),
-      Message(id: 2, conversationId: 1, senderId: 1, content: 'I\'m doing great! Thanks for asking.', type: MessageType.text, status: MessageStatus.delivered, createdAt: DateTime.now().subtract(const Duration(hours: 1)), updatedAt: DateTime.now().subtract(const Duration(hours: 1))),
-    ];
   }
 }

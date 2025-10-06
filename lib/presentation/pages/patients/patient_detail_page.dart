@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_constants.dart';
 import '../../../core/router/app_router.dart';
 import '../../../data/models/patient_model.dart';
-import '../../widgets/healthcare/visit_card.dart';
+import '../../../data/models/visit_service_model.dart';
+import '../../providers/patient_provider.dart';
+import '../../widgets/common/error_widget.dart';
 import '../../widgets/common/loading_widget.dart';
+import '../../widgets/healthcare/visit_card.dart';
 
 class PatientDetailPage extends ConsumerStatefulWidget {
   final String patientId;
@@ -37,15 +39,34 @@ class _PatientDetailPageState extends ConsumerState<PatientDetailPage>
   }
 
   void _loadPatientData() {
-    // Load patient data
-    // ref.read(patientDetailProvider.notifier).loadPatient(widget.patientId);
+    ref.read(patientDetailProvider(widget.patientId).future);
   }
 
   @override
   Widget build(BuildContext context) {
+    final patientAsync = ref.watch(patientDetailProvider(widget.patientId));
+
+    return patientAsync.when(
+      data: (patient) => _buildPatientScaffold(patient),
+      loading: () => const Scaffold(
+        body: Center(
+          child: LoadingWidget(message: 'Loading patient...'),
+        ),
+      ),
+      error: (error, _) => Scaffold(
+        appBar: AppBar(
+          title: const Text('Patient Detail'),
+        ),
+        body: CustomErrorWidget(
+          message: error.toString(),
+          onRetry: () => ref.refresh(patientDetailProvider(widget.patientId)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPatientScaffold(PatientModel patient) {
     final theme = Theme.of(context);
-    final patient = _getMockPatient(); // Replace with actual provider data
-    
     return Scaffold(
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) {
@@ -281,22 +302,47 @@ class _PatientDetailPageState extends ConsumerState<PatientDetailPage>
   }
 
   Widget _buildVisitsTab(BuildContext context, PatientModel patient) {
-    // Mock visits data
-    final visits = _getMockVisits();
-    
-    return ListView.builder(
-      padding: const EdgeInsets.all(8),
-      itemCount: visits.length,
-      itemBuilder: (context, index) {
-        final visit = visits[index];
-        return VisitCard(
-          visit: visit,
-          onTap: () => AppNavigation.toVisitDetail(context, visit.id.toString()),
-          onCheckIn: () => _checkInVisit(visit),
-          onCheckOut: () => _checkOutVisit(visit),
-          onComplete: () => _completeVisit(visit),
+    final visitsAsync = ref.watch(patientVisitsProvider(patient.id));
+
+    return visitsAsync.when(
+      data: (visits) {
+        if (visits.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Text(
+                'No visits found for this patient yet.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                    ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(8),
+          itemCount: visits.length,
+          itemBuilder: (context, index) {
+            final visit = visits[index];
+            return VisitCard(
+              visit: visit,
+              onTap: () => AppNavigation.toVisitDetail(context, visit.id.toString()),
+              onCheckIn: () => _checkInVisit(visit),
+              onCheckOut: () => _checkOutVisit(visit),
+              onComplete: () => _completeVisit(visit),
+            );
+          },
         );
       },
+      loading: () => const Center(
+        child: LoadingWidget(message: 'Loading visits...'),
+      ),
+      error: (error, _) => CustomErrorWidget(
+        message: error.toString(),
+        onRetry: () => ref.refresh(patientVisitsProvider(patient.id)),
+      ),
     );
   }
 
@@ -472,52 +518,18 @@ class _PatientDetailPageState extends ConsumerState<PatientDetailPage>
     );
   }
 
-  void _checkInVisit(dynamic visit) {
+  void _checkInVisit(VisitServiceModel visit) {
     // Implement check-in functionality
   }
 
-  void _checkOutVisit(dynamic visit) {
+  void _checkOutVisit(VisitServiceModel visit) {
     // Implement check-out functionality
   }
 
-  void _completeVisit(dynamic visit) {
+  void _completeVisit(VisitServiceModel visit) {
     // Implement complete visit functionality
   }
 
-  PatientModel _getMockPatient() {
-    return PatientModel(
-      id: int.parse(widget.patientId),
-      fullName: 'John Doe',
-      email: 'john.doe@email.com',
-      phoneNumber: '+1234567890',
-      dateOfBirth: '1985-06-15',
-      gender: 'male',
-      address: '123 Main St',
-      city: 'New York',
-      state: 'NY',
-      country: 'USA',
-      bloodType: 'O+',
-      height: 175.0,
-      weight: 70.0,
-      medicalHistory: 'No significant medical history',
-      allergies: 'No known allergies',
-      currentMedications: 'None',
-      insuranceProvider: 'Blue Cross Blue Shield',
-      insurancePolicyNumber: 'BC123456789',
-      emergencyContactName: 'Jane Doe',
-      emergencyContactPhone: '+1234567891',
-      emergencyContactRelationship: 'Spouse',
-      status: 'active',
-      notes: 'Patient is cooperative and follows treatment plans well.',
-      createdAt: '2024-01-15T10:30:00Z',
-      updatedAt: '2024-01-15T10:30:00Z',
-    );
-  }
-
-  List<dynamic> _getMockVisits() {
-    // Return mock visits data
-    return [];
-  }
 }
 
 class _SliverTabBarDelegate extends SliverPersistentHeaderDelegate {

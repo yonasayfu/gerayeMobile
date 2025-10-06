@@ -1,45 +1,52 @@
-import 'package:json_annotation/json_annotation.dart';
 import 'package:equatable/equatable.dart';
-import 'visit_service_model.dart';
+import 'package:json_annotation/json_annotation.dart';
+
 import 'patient_model.dart';
+import 'visit_service_model.dart';
 
 part 'staff_model.g.dart';
 
 @JsonSerializable()
 class StaffModel extends Equatable {
   final int id;
-  
+
   @JsonKey(name: 'user_id')
-  final int userId;
-  
+  final int? userId;
+
   final String? phone;
   final String specialization;
   final String? qualification;
-  
+
   @JsonKey(name: 'experience_years')
   final int? experienceYears;
-  
+
   @JsonKey(name: 'hourly_rate')
   final double? hourlyRate;
-  
+
   final String status;
-  
+
   @JsonKey(name: 'availability_status')
   final String availabilityStatus;
-  
+
   @JsonKey(name: 'work_schedule')
   final Map<String, dynamic>? workSchedule;
-  
+
   final String? location;
   final String? department;
   final String? notes;
-  
+
   @JsonKey(name: 'created_at')
-  final String createdAt;
-  
+  final String? createdAt;
+
   @JsonKey(name: 'updated_at')
-  final String updatedAt;
-  
+  final String? updatedAt;
+
+  @JsonKey(name: 'hire_date')
+  final String? hireDate;
+
+  final String? photo;
+  final String? role;
+
   // Relationships
   @JsonKey(includeFromJson: false, includeToJson: false)
   final UserModel? user;
@@ -52,7 +59,7 @@ class StaffModel extends Equatable {
 
   const StaffModel({
     required this.id,
-    required this.userId,
+    this.userId,
     this.phone,
     required this.specialization,
     this.qualification,
@@ -64,8 +71,11 @@ class StaffModel extends Equatable {
     this.location,
     this.department,
     this.notes,
-    required this.createdAt,
-    required this.updatedAt,
+    this.createdAt,
+    this.updatedAt,
+    this.hireDate,
+    this.photo,
+    this.role,
     this.user,
     this.visitServices,
     this.assignedPatients,
@@ -76,39 +86,37 @@ class StaffModel extends Equatable {
 
   Map<String, dynamic> toJson() => _$StaffModelToJson(this);
 
-  // Helper methods
-  String get displayName => user?.name ?? 'Unknown Staff';
-  
+  String get displayName => user?.name.isNotEmpty == true ? user!.name : specialization;
+
   String get initials {
-    final name = displayName;
-    final names = name.split(' ');
+    final names = displayName.split(' ');
     if (names.length >= 2) {
       return '${names.first[0]}${names.last[0]}'.toUpperCase();
     }
-    return name.isNotEmpty ? name[0].toUpperCase() : '?';
+    return displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
   }
-  
+
   String get email => user?.email ?? '';
-  
+
   String get primaryContact => phone ?? email;
-  
+
   bool get isActive => status.toLowerCase() == 'active';
   bool get isAvailable => availabilityStatus.toLowerCase() == 'available';
   bool get isBusy => availabilityStatus.toLowerCase() == 'busy';
   bool get isOffline => availabilityStatus.toLowerCase() == 'offline';
   bool get isOnEmergency => availabilityStatus.toLowerCase() == 'emergency';
-  
+
   String get experienceDisplay {
     if (experienceYears == null) return 'Experience not specified';
     if (experienceYears == 1) return '1 year experience';
     return '$experienceYears years experience';
   }
-  
+
   String get hourlyRateDisplay {
     if (hourlyRate == null) return 'Rate not specified';
     return '\$${hourlyRate!.toStringAsFixed(2)}/hour';
   }
-  
+
   String get availabilityStatusDisplay {
     switch (availabilityStatus.toLowerCase()) {
       case 'available':
@@ -123,47 +131,48 @@ class StaffModel extends Equatable {
         return availabilityStatus;
     }
   }
-  
+
   // Get work schedule for a specific day
   Map<String, dynamic>? getScheduleForDay(String day) {
     if (workSchedule == null) return null;
     return workSchedule![day.toLowerCase()] as Map<String, dynamic>?;
   }
-  
+
   // Check if staff is working on a specific day
   bool isWorkingOn(String day) {
     final daySchedule = getScheduleForDay(day);
     return daySchedule != null && daySchedule['is_working'] == true;
   }
-  
+
   // Get working hours for a specific day
   String getWorkingHours(String day) {
     final daySchedule = getScheduleForDay(day);
     if (daySchedule == null || daySchedule['is_working'] != true) {
       return 'Not working';
     }
-    
+
     final startTime = daySchedule['start_time'] as String?;
     final endTime = daySchedule['end_time'] as String?;
-    
+
     if (startTime != null && endTime != null) {
       return '$startTime - $endTime';
     }
-    
+
     return 'Schedule not specified';
   }
-  
+
   // Get total patients assigned
   int get totalPatientsAssigned => assignedPatients?.length ?? 0;
-  
+
   // Get total visits
   int get totalVisits => visitServices?.length ?? 0;
-  
+
   // Get completed visits
   int get completedVisits => visitServices
-      ?.where((visit) => visit.status.toLowerCase() == 'completed')
-      .length ?? 0;
-  
+          ?.where((visit) => visit.status.toLowerCase() == 'completed')
+          .length ??
+      0;
+
   // Calculate completion rate
   double get completionRate {
     if (totalVisits == 0) return 0.0;
@@ -187,6 +196,9 @@ class StaffModel extends Equatable {
         notes,
         createdAt,
         updatedAt,
+        hireDate,
+        photo,
+        role,
       ];
 
   StaffModel copyWith({
@@ -205,6 +217,9 @@ class StaffModel extends Equatable {
     String? notes,
     String? createdAt,
     String? updatedAt,
+    String? hireDate,
+    String? photo,
+    String? role,
     UserModel? user,
     List<VisitServiceModel>? visitServices,
     List<PatientModel>? assignedPatients,
@@ -225,6 +240,9 @@ class StaffModel extends Equatable {
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      hireDate: hireDate ?? this.hireDate,
+      photo: photo ?? this.photo,
+      role: role ?? this.role,
       user: user ?? this.user,
       visitServices: visitServices ?? this.visitServices,
       assignedPatients: assignedPatients ?? this.assignedPatients,
@@ -234,26 +252,26 @@ class StaffModel extends Equatable {
 
 @JsonSerializable()
 class UserModel extends Equatable {
-  final int id;
+  final int? id;
   final String name;
   final String email;
-  
+
   @JsonKey(name: 'email_verified_at')
   final String? emailVerifiedAt;
-  
+
   @JsonKey(name: 'created_at')
-  final String createdAt;
-  
+  final String? createdAt;
+
   @JsonKey(name: 'updated_at')
-  final String updatedAt;
+  final String? updatedAt;
 
   const UserModel({
-    required this.id,
+    this.id,
     required this.name,
     required this.email,
     this.emailVerifiedAt,
-    required this.createdAt,
-    required this.updatedAt,
+    this.createdAt,
+    this.updatedAt,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) =>
@@ -273,4 +291,3 @@ class UserModel extends Equatable {
         updatedAt,
       ];
 }
-

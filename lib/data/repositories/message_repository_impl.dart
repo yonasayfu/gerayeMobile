@@ -1,24 +1,65 @@
+import 'dart:convert';
+
 import 'package:dartz/dartz.dart';
 import 'package:injectable/injectable.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/errors/exceptions.dart';
 import '../../core/errors/failures.dart';
+import '../../core/sync/background_sync_service.dart';
+import '../../core/sync/sync_service.dart';
+import '../../core/storage/secure_storage_service.dart';
 import '../../domain/entities/message.dart';
 import '../../domain/repositories/message_repository.dart';
+import '../datasources/message_local_datasource.dart';
 import '../datasources/message_remote_datasource.dart';
 import '../models/message_model.dart';
 
 @LazySingleton(as: MessageRepository)
 class MessageRepositoryImpl implements MessageRepository {
   final MessageRemoteDataSource _remoteDataSource;
+  final MessageLocalDataSource _localDataSource;
+  final ConnectivityService _connectivityService;
+  final OfflineQueueManager _offlineQueueManager;
+  final SecureStorageService _secureStorage;
 
-  MessageRepositoryImpl(this._remoteDataSource);
+  MessageRepositoryImpl(
+    this._remoteDataSource,
+    this._localDataSource,
+    this._connectivityService,
+    this._offlineQueueManager,
+    this._secureStorage,
+  );
 
   @override
   Future<Either<Failure, List<Conversation>>> getConversations({int page = 1, int limit = 20}) async {
     try {
-      final conversations = await _remoteDataSource.getConversations(page: page, limit: limit);
-      return Right(conversations);
+      final offset = (page - 1) * limit;
+      final cachedConversations = await _localDataSource.getConversations(
+        limit: limit,
+        offset: offset,
+      );
+
+      if (!_connectivityService.isConnected) {
+        if (cachedConversations.isNotEmpty) {
+          return Right(cachedConversations);
+        }
+        return Left(NetworkFailure(message: AppConstants.networkErrorMessage));
+      }
+
+      try {
+        final conversations = await _remoteDataSource.getConversations(
+          page: page,
+          limit: limit,
+        );
+        await _localDataSource.cacheConversations(conversations);
+        return Right(conversations);
+      } catch (e) {
+        if (cachedConversations.isNotEmpty) {
+          return Right(cachedConversations);
+        }
+        rethrow;
+      }
     } on NetworkException catch (e) {
       return Left(NetworkFailure(message: e.message, code: e.code));
     } on ServerException catch (e) {
@@ -33,8 +74,25 @@ class MessageRepositoryImpl implements MessageRepository {
   @override
   Future<Either<Failure, Conversation>> getConversation(int id) async {
     try {
-      final conversation = await _remoteDataSource.getConversation(id);
-      return Right(conversation);
+      final cached = await _localDataSource.getConversation(id);
+
+      if (!_connectivityService.isConnected) {
+        if (cached != null) {
+          return Right(cached);
+        }
+        return Left(NetworkFailure(message: AppConstants.networkErrorMessage));
+      }
+
+      try {
+        final conversation = await _remoteDataSource.getConversation(id);
+        await _localDataSource.cacheConversations([conversation]);
+        return Right(conversation);
+      } catch (e) {
+        if (cached != null) {
+          return Right(cached);
+        }
+        rethrow;
+      }
     } on NetworkException catch (e) {
       return Left(NetworkFailure(message: e.message, code: e.code));
     } on ServerException catch (e) {
@@ -92,8 +150,31 @@ class MessageRepositoryImpl implements MessageRepository {
   @override
   Future<Either<Failure, List<Message>>> getMessages(int conversationId, {int page = 1, int limit = 50}) async {
     try {
-      final messages = await _remoteDataSource.getMessages(conversationId, page: page, limit: limit);
-      return Right(messages);
+      final offset = (page - 1) * limit;
+      final cached = await _localDataSource.getMessages(
+        conversationId,
+        limit: limit,
+        offset: offset,
+      );
+
+      if (!_connectivityService.isConnected) {
+        return Right(cached);
+      }
+
+      try {
+        final messages = await _remoteDataSource.getMessages(
+          conversationId,
+          page: page,
+          limit: limit,
+        );
+        await _localDataSource.cacheMessages(conversationId, messages);
+        return Right(messages);
+      } catch (e) {
+        if (cached.isNotEmpty) {
+          return Right(cached);
+        }
+        rethrow;
+      }
     } on NetworkException catch (e) {
       return Left(NetworkFailure(message: e.message, code: e.code));
     } on ServerException catch (e) {
@@ -121,12 +202,37 @@ class MessageRepositoryImpl implements MessageRepository {
         replyToId: replyToId,
         attachmentPaths: attachmentPaths,
       );
-      final message = await _remoteDataSource.sendMessage(request);
-      return Right(message);
+      final isOnline = _connectivityService.isConnected;
+
+      if (isOnline) {
+        try {
+          final message = await _remoteDataSource.sendMessage(request);
+          await _localDataSource.upsertMessage(MessageModel.fromEntity(message));
+          return Right(message);
+        } on NetworkException catch (_) {
+          // fall back to offline queue below
+        }
+      }
+
+      final pending = await _queueOfflineMessage(
+        request: request,
+        type: type,
+      );
+      return Right(pending);
     } on ValidationException catch (e) {
       return Left(ValidationFailure(message: e.message, code: e.code, errors: e.errors));
     } on NetworkException catch (e) {
-      return Left(NetworkFailure(message: e.message, code: e.code));
+      final pending = await _queueOfflineMessage(
+        request: SendMessageRequest(
+          conversationId: conversationId,
+          content: content,
+          type: type,
+          replyToId: replyToId,
+          attachmentPaths: attachmentPaths,
+        ),
+        type: type,
+      );
+      return Right(pending);
     } on ServerException catch (e) {
       return Left(ServerFailure(message: e.message, code: e.code));
     } on AuthException catch (e) {
@@ -140,6 +246,7 @@ class MessageRepositoryImpl implements MessageRepository {
   Future<Either<Failure, Message>> updateMessage(int id, String content) async {
     try {
       final message = await _remoteDataSource.updateMessage(id, content);
+      await _localDataSource.upsertMessage(MessageModel.fromEntity(message));
       return Right(message);
     } on ValidationException catch (e) {
       return Left(ValidationFailure(message: e.message, code: e.code, errors: e.errors));
@@ -158,6 +265,7 @@ class MessageRepositoryImpl implements MessageRepository {
   Future<Either<Failure, void>> deleteMessage(int id) async {
     try {
       await _remoteDataSource.deleteMessage(id);
+      await _localDataSource.removeMessage(id.toString());
       return const Right(null);
     } on NetworkException catch (e) {
       return Left(NetworkFailure(message: e.message, code: e.code));
@@ -200,6 +308,69 @@ class MessageRepositoryImpl implements MessageRepository {
     } catch (e) {
       return Left(UnknownFailure(message: e.toString()));
     }
+  }
+
+  Future<MessageModel> _queueOfflineMessage({
+    required SendMessageRequest request,
+    required MessageType type,
+  }) async {
+    final now = DateTime.now();
+    final localId = 'local_${now.microsecondsSinceEpoch}';
+    final senderId = await _getCurrentUserId() ?? 0;
+
+    final pending = MessageModel(
+      id: -now.millisecondsSinceEpoch,
+      conversationId: request.conversationId,
+      senderId: senderId,
+      senderModel: null,
+      content: request.content,
+      type: type,
+      status: MessageStatus.sending,
+      createdAt: now,
+      updatedAt: now,
+      readAt: null,
+      attachmentModels: const [],
+      replyToModel: null,
+      isEdited: false,
+      editedAt: null,
+      localIdValue: localId,
+    );
+
+    await _localDataSource.insertPendingMessage(pending);
+
+    final payload = request.toJson()
+      ..remove('attachmentPaths')
+      ..['local_id'] = localId;
+
+    await _offlineQueueManager.queueOfflineOperation(
+      'messages',
+      SyncOperation.create,
+      payload,
+    );
+
+    return pending;
+  }
+
+  Future<int?> _getCurrentUserId() async {
+    try {
+      final raw = await _secureStorage.getUserData();
+      if (raw == null) {
+        return null;
+      }
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        final value = decoded['id'];
+        if (value is num) {
+          return value.toInt();
+        }
+        if (value is String) {
+          return int.tryParse(value);
+        }
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
   }
 
   @override

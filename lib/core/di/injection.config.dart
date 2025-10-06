@@ -27,13 +27,19 @@ import 'package:geraye_healthcare_mobile/core/storage/secure_storage_service.dar
     as _i824;
 import 'package:geraye_healthcare_mobile/core/sync/background_sync_service.dart'
     as _i540;
+import 'package:geraye_healthcare_mobile/core/sync/conflict_resolution_service.dart'
+    as _i1053;
 import 'package:geraye_healthcare_mobile/core/sync/sync_service.dart' as _i359;
 import 'package:geraye_healthcare_mobile/data/datasources/auth_remote_datasource.dart'
     as _i83;
 import 'package:geraye_healthcare_mobile/data/datasources/healthcare_api_service.dart'
     as _i62;
+import 'package:geraye_healthcare_mobile/data/datasources/message_local_datasource.dart'
+    as _i197;
 import 'package:geraye_healthcare_mobile/data/datasources/message_remote_datasource.dart'
     as _i1006;
+import 'package:geraye_healthcare_mobile/data/datasources/patient_remote_datasource.dart'
+    as _i715;
 import 'package:geraye_healthcare_mobile/data/datasources/settings_local_datasource.dart'
     as _i331;
 import 'package:geraye_healthcare_mobile/data/datasources/settings_remote_datasource.dart'
@@ -48,6 +54,8 @@ import 'package:geraye_healthcare_mobile/data/repositories/healthcare_repository
     as _i408;
 import 'package:geraye_healthcare_mobile/data/repositories/message_repository_impl.dart'
     as _i771;
+import 'package:geraye_healthcare_mobile/data/repositories/patient_repository_impl.dart'
+    as _i383;
 import 'package:geraye_healthcare_mobile/data/repositories/settings_repository_impl.dart'
     as _i304;
 import 'package:geraye_healthcare_mobile/data/repositories/user_repository_impl.dart'
@@ -56,6 +64,8 @@ import 'package:geraye_healthcare_mobile/domain/repositories/auth_repository.dar
     as _i995;
 import 'package:geraye_healthcare_mobile/domain/repositories/message_repository.dart'
     as _i972;
+import 'package:geraye_healthcare_mobile/domain/repositories/patient_repository.dart'
+    as _i600;
 import 'package:geraye_healthcare_mobile/domain/repositories/settings_repository.dart'
     as _i644;
 import 'package:geraye_healthcare_mobile/domain/repositories/user_repository.dart'
@@ -87,8 +97,8 @@ extension GetItInjectableX on _i174.GetIt {
       preResolve: true,
     );
     gh.singleton<_i610.DatabaseService>(() => _i610.DatabaseService());
-    gh.singleton<_i540.ConflictResolutionService>(
-        () => _i540.ConflictResolutionService());
+    gh.singleton<_i1053.ConflictResolutionService>(
+        () => _i1053.ConflictResolutionService());
     gh.lazySingleton<_i558.FlutterSecureStorage>(
         () => registerModule.secureStorage);
     gh.lazySingleton<_i361.Dio>(() => registerModule.dio);
@@ -101,10 +111,10 @@ extension GetItInjectableX on _i174.GetIt {
         () => _i542.NetworkInfoImpl(gh<_i895.Connectivity>()));
     gh.lazySingleton<_i62.HealthcareApiService>(
         () => registerModule.healthcareApiService(gh<_i361.Dio>()));
-    gh.lazySingleton<_i408.HealthcareRepository>(
-        () => _i408.HealthcareRepositoryImpl(
-              gh<_i62.HealthcareApiService>(),
-              gh<_i542.NetworkInfo>(),
+    gh.lazySingleton<_i197.MessageLocalDataSource>(
+        () => _i197.MessageLocalDataSourceImpl(
+              gh<_i610.DatabaseService>(),
+              gh<_i365.LocalStorageService>(),
             ));
     gh.lazySingleton<_i824.SecureStorageService>(() =>
         registerModule.secureStorageService(gh<_i558.FlutterSecureStorage>()));
@@ -123,12 +133,8 @@ extension GetItInjectableX on _i174.GetIt {
               gh<_i365.LocalStorageService>(),
               gh<_i824.SecureStorageService>(),
             ));
-    gh.singleton<_i359.SyncService>(() => _i359.SyncService(
-          gh<_i610.DatabaseService>(),
-          gh<_i562.DioClient>(),
-          gh<_i365.LocalStorageService>(),
-          gh<_i895.Connectivity>(),
-        ));
+    gh.lazySingleton<_i715.PatientRemoteDataSource>(
+        () => _i715.PatientRemoteDataSourceImpl(gh<_i562.DioClient>()));
     gh.lazySingleton<_i83.AuthRemoteDataSource>(
         () => _i83.AuthRemoteDataSourceImpl(gh<_i562.DioClient>()));
     gh.lazySingleton<_i23.SettingsRemoteDataSource>(
@@ -137,17 +143,24 @@ extension GetItInjectableX on _i174.GetIt {
         () => _i1006.MessageRemoteDataSourceImpl(gh<_i562.DioClient>()));
     gh.lazySingleton<_i1066.UserRemoteDataSource>(
         () => _i1066.UserRemoteDataSourceImpl(gh<_i562.DioClient>()));
+    gh.singleton<_i359.SyncService>(() => _i359.SyncService(
+          gh<_i610.DatabaseService>(),
+          gh<_i562.DioClient>(),
+          gh<_i365.LocalStorageService>(),
+          gh<_i895.Connectivity>(),
+          gh<_i1053.ConflictResolutionService>(),
+        ));
+    gh.singleton<_i540.BackgroundSyncService>(() => _i540.BackgroundSyncService(
+          gh<_i359.SyncService>(),
+          gh<_i895.Connectivity>(),
+          gh<_i365.LocalStorageService>(),
+          gh<_i824.SecureStorageService>(),
+        ));
     gh.lazySingleton<_i701.UserLocalDataSource>(
         () => _i701.UserLocalDataSourceImpl(
               gh<_i610.DatabaseService>(),
               gh<_i359.SyncService>(),
             ));
-    gh.singleton<_i540.BackgroundSyncService>(() => _i540.BackgroundSyncService(
-          gh<_i359.SyncService>(),
-          gh<_i895.Connectivity>(),
-        ));
-    gh.lazySingleton<_i972.MessageRepository>(() =>
-        _i771.MessageRepositoryImpl(gh<_i1006.MessageRemoteDataSource>()));
     gh.singleton<_i540.OfflineQueueManager>(() => _i540.OfflineQueueManager(
           gh<_i359.SyncService>(),
           gh<_i540.ConnectivityService>(),
@@ -187,6 +200,17 @@ extension GetItInjectableX on _i174.GetIt {
         () => _i686.ExportSettingsUseCase(gh<_i644.SettingsRepository>()));
     gh.factory<_i686.ImportSettingsUseCase>(
         () => _i686.ImportSettingsUseCase(gh<_i644.SettingsRepository>()));
+    gh.lazySingleton<_i600.PatientRepository>(() => _i383.PatientRepositoryImpl(
+          gh<_i715.PatientRemoteDataSource>(),
+          gh<_i542.NetworkInfo>(),
+          gh<_i540.OfflineQueueManager>(),
+        ));
+    gh.lazySingleton<_i408.HealthcareRepository>(
+        () => _i408.HealthcareRepositoryImpl(
+              gh<_i62.HealthcareApiService>(),
+              gh<_i542.NetworkInfo>(),
+              gh<_i540.OfflineQueueManager>(),
+            ));
     gh.lazySingleton<_i1036.UserRepository>(() => _i991.UserRepositoryImpl(
           gh<_i1066.UserRemoteDataSource>(),
           gh<_i701.UserLocalDataSource>(),
@@ -213,6 +237,13 @@ extension GetItInjectableX on _i174.GetIt {
         () => _i58.CheckAuthStatusUseCase(gh<_i995.AuthRepository>()));
     gh.factory<_i58.RefreshTokenUseCase>(
         () => _i58.RefreshTokenUseCase(gh<_i995.AuthRepository>()));
+    gh.lazySingleton<_i972.MessageRepository>(() => _i771.MessageRepositoryImpl(
+          gh<_i1006.MessageRemoteDataSource>(),
+          gh<_i197.MessageLocalDataSource>(),
+          gh<_i540.ConnectivityService>(),
+          gh<_i540.OfflineQueueManager>(),
+          gh<_i824.SecureStorageService>(),
+        ));
     gh.factory<_i1058.GetUsersUseCase>(
         () => _i1058.GetUsersUseCase(gh<_i1036.UserRepository>()));
     gh.factory<_i1058.GetUserByIdUseCase>(

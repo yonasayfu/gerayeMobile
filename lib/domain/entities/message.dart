@@ -35,6 +35,7 @@ class Message extends Equatable {
   final Message? replyTo;
   final bool isEdited;
   final DateTime? editedAt;
+  final String? localId;
 
   const Message({
     required this.id,
@@ -51,6 +52,7 @@ class Message extends Equatable {
     this.replyTo,
     this.isEdited = false,
     this.editedAt,
+    this.localId,
   });
 
   @override
@@ -69,6 +71,7 @@ class Message extends Equatable {
         replyTo,
         isEdited,
         editedAt,
+        localId,
       ];
 
   bool get isRead => readAt != null;
@@ -91,6 +94,7 @@ class Message extends Equatable {
     Message? replyTo,
     bool? isEdited,
     DateTime? editedAt,
+    String? localId,
   }) {
     return Message(
       id: id ?? this.id,
@@ -107,6 +111,7 @@ class Message extends Equatable {
       replyTo: replyTo ?? this.replyTo,
       isEdited: isEdited ?? this.isEdited,
       editedAt: editedAt ?? this.editedAt,
+      localId: localId ?? this.localId,
     );
   }
 }

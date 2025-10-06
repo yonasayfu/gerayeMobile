@@ -4,6 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/app_router.dart';
 import '../../widgets/healthcare/staff_card.dart';
+import '../../widgets/common/loading_widget.dart';
+import '../../widgets/common/error_widget.dart';
+import '../../providers/staff_provider.dart';
+import '../../../data/models/staff_model.dart';
 
 class StaffPage extends ConsumerStatefulWidget {
   const StaffPage({super.key});
@@ -19,6 +23,20 @@ class _StaffPageState extends ConsumerState<StaffPage> {
   String _selectedSpecialization = 'all';
   String _selectedStatus = 'all';
   String _selectedAvailability = 'all';
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -113,16 +131,16 @@ class _StaffPageState extends ConsumerState<StaffPage> {
       selected: isSelected,
       onSelected: (selected) {
         setState(() {
-          if (value == 'available' || value == 'busy') {
+          if (value == 'available' || value == 'busy' || value == 'offline') {
             _selectedAvailability = selected ? value : 'all';
-          } else if (value == 'doctor' || value == 'nurse') {
+          } else if (value == 'doctor' || value == 'nurse' || value == 'therapist') {
             _selectedSpecialization = selected ? value : 'all';
           } else {
             _selectedAvailability = 'all';
             _selectedSpecialization = 'all';
           }
         });
-        _performSearch();
+        _applyFilters();
       },
       backgroundColor: theme.colorScheme.surfaceVariant.withOpacity(0.5),
       selectedColor: theme.colorScheme.primary.withOpacity(0.2),
@@ -131,20 +149,31 @@ class _StaffPageState extends ConsumerState<StaffPage> {
   }
 
   Widget _buildStaffList(BuildContext context) {
-    final staff = _getMockStaff();
-    
-    if (staff.isEmpty) {
+    final state = ref.watch(staffListProvider);
+
+    if (state.isInitialLoad) {
+      return const LoadingWidget(message: 'Loading staff...');
+    }
+
+    if (state.error != null && state.staff.isEmpty) {
+      return CustomErrorWidget(
+        message: state.error!,
+        onRetry: () => ref.read(staffListProvider.notifier).load(refresh: true),
+      );
+    }
+
+    if (state.showEmpty) {
       return _buildEmptyState(context);
     }
-    
+
     return RefreshIndicator(
-      onRefresh: () async => _loadStaff(),
+      onRefresh: () => ref.read(staffListProvider.notifier).refresh(),
       child: ListView.builder(
         controller: _scrollController,
         padding: const EdgeInsets.all(8),
-        itemCount: staff.length,
+        itemCount: state.staff.length,
         itemBuilder: (context, index) {
-          final staffMember = staff[index];
+          final staffMember = state.staff[index];
           return StaffCard(
             staff: staffMember,
             onTap: () => AppNavigation.toStaffDetail(context, staffMember.id.toString()),
@@ -246,7 +275,7 @@ class _StaffPageState extends ConsumerState<StaffPage> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
-              _performSearch();
+              _applyFilters();
             },
             child: const Text('Apply'),
           ),
@@ -255,30 +284,52 @@ class _StaffPageState extends ConsumerState<StaffPage> {
     );
   }
 
+  void _onScroll() {
+    final provider = ref.read(staffListProvider);
+    if (_scrollController.position.pixels >=
+            _scrollController.position.maxScrollExtent - 200 &&
+        !provider.isLoading &&
+        !provider.isRefreshing &&
+        provider.hasMore) {
+      ref.read(staffListProvider.notifier).load();
+    }
+  }
+
   void _performSearch() {
-    // Implement search logic
+    ref.read(staffListProvider.notifier).updateSearch(_searchController.text);
   }
 
-  void _loadStaff() {
-    // Load staff from provider
+  void _applyFilters() {
+    ref.read(staffListProvider.notifier).updateFilters(
+          specialization: _selectedSpecialization,
+          status: _selectedStatus,
+          availability: _selectedAvailability,
+        );
   }
 
-  void _callStaff(dynamic staff) {
-    // Implement call functionality
+  void _callStaff(StaffModel staff) {
+    if (staff.phone == null || staff.phone!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No phone number available for this staff member.')),
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Call ${staff.phone} from your dialer.')),
+    );
   }
 
-  void _messageStaff(dynamic staff) {
-    // Navigate to chat
+  void _messageStaff(StaffModel staff) {
+    if (staff.userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Messaging is not available for this staff profile.')),
+      );
+      return;
+    }
+    AppNavigation.toMessageThread(context, staff.userId!);
   }
 
-  void _viewSchedule(dynamic staff) {
+  void _viewSchedule(StaffModel staff) {
     AppNavigation.toStaffSchedule(context, staff.id.toString());
-  }
-
-  List<dynamic> _getMockStaff() {
-    // Mock data for demonstration
-    return [
-      // Mock staff data would go here
-    ];
   }
 }

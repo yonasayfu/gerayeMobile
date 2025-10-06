@@ -30,6 +30,7 @@ class ApiResponse<T> {
         : null;
 
     Object? candidate = json.containsKey('data') ? json['data'] : json;
+    candidate = _normalizeCandidate(candidate);
     T? parsed;
     if (candidate != null) {
       parsed = _safeParse(candidate, fromJsonT, fallbackSource: json);
@@ -43,6 +44,53 @@ class ApiResponse<T> {
       meta: meta,
       raw: Map<String, dynamic>.from(json),
     );
+  }
+
+  static Object? _normalizeCandidate(Object? candidate) {
+    if (candidate is Map<String, dynamic>) {
+      final map = Map<String, dynamic>.from(candidate);
+
+      if (map.length == 1) {
+        final value = map.values.first;
+        if (value is Map || value is List) {
+          return value;
+        }
+      }
+
+      if (map.containsKey('pagination')) {
+        final pagination = Map<String, dynamic>.from(map['pagination'] as Map);
+        final listEntry = map.entries.firstWhere(
+          (entry) => entry.key != 'pagination' && entry.value is List,
+          orElse: () => const MapEntry<String, dynamic>('', null),
+        );
+        final listKey = listEntry.key;
+
+        if (listKey is String && listKey.isNotEmpty) {
+          final listValue = map[listKey];
+          pagination['data'] = listValue;
+          return pagination;
+        }
+      }
+
+      const singleKeys = {
+        'patient',
+        'staff',
+        'visit',
+        'notification',
+        'item',
+        'campaign',
+        'lead',
+      };
+      final intersect = map.keys.where(singleKeys.contains).toList();
+      if (intersect.length == 1) {
+        final value = map[intersect.first];
+        if (value is Map || value is List) {
+          return value;
+        }
+      }
+    }
+
+    return candidate;
   }
 
   static T? _safeParse<T>(

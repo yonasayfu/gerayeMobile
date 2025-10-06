@@ -20,6 +20,10 @@ class ApiEndpoints {
   static const String userPermissions = '/users/{id}/permissions';
   static const String assignRole = '/users/{id}/assign-role';
   static const String removeRole = '/users/{id}/remove-role';
+
+  // Patient Management
+  static const String patients = '/patients';
+  static const String patientById = '/patients/{id}';
   
   // Staff Management
   static const String staff = '/staff';

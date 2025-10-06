@@ -5,10 +5,14 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/analytics/analytics_service.dart';
 import '../../../core/di/injection.dart';
+import '../../../core/error/failures.dart';
+import '../../../core/sync/background_sync_service.dart';
+import '../../../core/sync/sync_service.dart';
+import '../../../data/models/visit_service_model.dart';
+import '../../../data/repositories/healthcare_repository.dart';
 import '../../providers/persona_provider.dart';
 import '../../providers/visit_provider.dart';
 import '../../widgets/healthcare/visit_card.dart';
-import '../../../data/models/visit_service_model.dart';
 
 class VisitsPage extends ConsumerStatefulWidget {
   const VisitsPage({super.key});
@@ -21,6 +25,11 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final ScrollController _scrollController = ScrollController();
+  final Set<int> _pendingActions = <int>{};
+  String _selectedServiceType = 'all';
+  String _selectedPriority = 'all';
+  DateTime? _filterStartDate;
+  DateTime? _filterEndDate;
 
   @override
   void initState() {
@@ -34,6 +43,15 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
         params: {'tab': tab.name},
       );
     });
+    final filters = ref.read(visitFiltersProvider);
+    _selectedServiceType = filters.serviceType;
+    _selectedPriority = filters.priority;
+    _filterStartDate = filters.startDate != null
+        ? DateTime.tryParse(filters.startDate!)
+        : null;
+    _filterEndDate = filters.endDate != null
+        ? DateTime.tryParse(filters.endDate!)
+        : null;
   }
 
   @override
@@ -71,11 +89,7 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
         ],
         bottom: TabBar(
           controller: _tabController,
-          tabs: tabs
-              .map(
-                (tab) => Tab(text: _tabLabel(tab)),
-              )
-              .toList(),
+          tabs: tabs.map((tab) => Tab(text: _tabLabel(tab))).toList(),
         ),
       ),
       body: TabBarView(
@@ -112,11 +126,21 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
               return VisitCard(
                 visit: visit,
                 showActions: persona != MobilePersona.patient,
-                onTap: () => AppNavigation.toVisitDetail(context, visit.id.toString()),
+                onTap: () =>
+                    AppNavigation.toVisitDetail(context, visit.id.toString()),
                 onCheckIn: () => _checkInVisit(visit),
                 onCheckOut: () => _checkOutVisit(visit),
-                onComplete: () => _completeVisit(visit),
-                onCancel: () => _cancelVisit(visit),
+                onComplete:
+                    visit.isInProgress &&
+                            visit.hasCheckoutSummary &&
+                            !_pendingActions.contains(visit.id)
+                        ? () => _completeVisit(visit)
+                        : null,
+                onCancel:
+                    (visit.isScheduled || visit.isInProgress) &&
+                        !_pendingActions.contains(visit.id)
+                    ? () => _cancelVisit(visit)
+                    : null,
               );
             },
           ),
@@ -232,29 +256,209 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
   }
 
   void _showFilterDialog() {
+    final localizations = MaterialLocalizations.of(context);
+    String tempServiceType = _selectedServiceType;
+    String tempPriority = _selectedPriority;
+    DateTime? tempStart = _filterStartDate;
+    DateTime? tempEnd = _filterEndDate;
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Filter Visits'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Add filter options here
-            const Text('Filter options will be implemented here'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Apply'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('Filter Visits'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      value: tempServiceType,
+                      decoration: const InputDecoration(
+                        labelText: 'Service Type',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'all',
+                          child: Text('All types'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'general',
+                          child: Text('General'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'follow_up',
+                          child: Text('Follow-up'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'telehealth',
+                          child: Text('Telehealth'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'home_visit',
+                          child: Text('Home visit'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => tempServiceType = value);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      value: tempPriority,
+                      decoration: const InputDecoration(
+                        labelText: 'Priority',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'all',
+                          child: Text('All priorities'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'normal',
+                          child: Text('Normal'),
+                        ),
+                        DropdownMenuItem(value: 'high', child: Text('High')),
+                        DropdownMenuItem(
+                          value: 'urgent',
+                          child: Text('Urgent'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'emergency',
+                          child: Text('Emergency'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => tempPriority = value);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Date Range',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final date = await showDatePicker(
+                                context: context,
+                                initialDate: tempStart ?? DateTime.now(),
+                                firstDate: DateTime(DateTime.now().year - 1),
+                                lastDate: DateTime(DateTime.now().year + 1),
+                              );
+                              if (date != null) {
+                                setState(() {
+                                  tempStart = date;
+                                  if (tempEnd != null &&
+                                      tempEnd!.isBefore(tempStart!)) {
+                                    tempEnd = tempStart;
+                                  }
+                                });
+                              }
+                            },
+                            icon: const Icon(Icons.event),
+                            label: Text(
+                              tempStart == null
+                                  ? 'Start date'
+                                  : localizations.formatMediumDate(tempStart!),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final date = await showDatePicker(
+                                context: context,
+                                initialDate:
+                                    tempEnd ?? tempStart ?? DateTime.now(),
+                                firstDate: DateTime(DateTime.now().year - 1),
+                                lastDate: DateTime(DateTime.now().year + 1),
+                              );
+                              if (date != null) {
+                                setState(() {
+                                  tempEnd = date;
+                                  if (tempStart != null &&
+                                      tempEnd!.isBefore(tempStart!)) {
+                                    tempStart = tempEnd;
+                                  }
+                                });
+                              }
+                            },
+                            icon: const Icon(Icons.event_available),
+                            label: Text(
+                              tempEnd == null
+                                  ? 'End date'
+                                  : localizations.formatMediumDate(tempEnd!),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (tempStart != null || tempEnd != null)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () => setState(() {
+                            tempStart = null;
+                            tempEnd = null;
+                          }),
+                          child: const Text('Clear dates'),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Close'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    setState(() {
+                      _selectedServiceType = tempServiceType;
+                      _selectedPriority = tempPriority;
+                      _filterStartDate = tempStart;
+                      _filterEndDate = tempEnd;
+                    });
+                    Navigator.pop(dialogContext);
+                    _applyFilters();
+                  },
+                  child: const Text('Apply filters'),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
+  }
+
+  void _applyFilters() {
+    final filters = VisitFilters(
+      serviceType: _selectedServiceType,
+      priority: _selectedPriority,
+      startDate: _filterStartDate?.toIso8601String().split('T').first,
+      endDate: _filterEndDate?.toIso8601String().split('T').first,
+    );
+
+    ref.read(visitFiltersProvider.notifier).state = filters;
+
+    for (final tab in VisitTab.values) {
+      ref.invalidate(visitListProvider(tab));
+    }
   }
 
   void _checkInVisit(VisitServiceModel visit) {
@@ -265,11 +469,230 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
     AppNavigation.toVisitCheckOut(context, visit.id.toString());
   }
 
-  void _completeVisit(VisitServiceModel visit) {
-    // Implement complete visit logic
+  Future<void> _completeVisit(VisitServiceModel visit) async {
+    if (_pendingActions.contains(visit.id)) {
+      return;
+    }
+
+    final confirm =
+        await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Complete visit'),
+            content: Text(
+              'Mark the visit with ${visit.patientName} as completed?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Complete'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+
+    if (!confirm) {
+      return;
+    }
+
+    setState(() => _pendingActions.add(visit.id));
+
+    try {
+      final repository = getIt<HealthcareRepository>();
+      final analytics = getIt<AnalyticsService>();
+      final completionPayload = <String, dynamic>{};
+
+      final result = await repository.completeVisit(
+        visit.id,
+        completionPayload,
+      );
+
+      await result.fold<Future<void>>(
+        (failure) async {
+          if (failure is! NetworkFailure) {
+            throw Exception(failure.message);
+          }
+
+          final queue = getIt<OfflineQueueManager>();
+          await queue.queueOfflineOperation(
+            'visit_actions',
+            SyncOperation.create,
+            {'id': visit.id, 'action': 'complete', ...completionPayload},
+          );
+          analytics.logEvent(
+            'visit_complete_queued',
+            params: {'visit_id': visit.id},
+          );
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Offline mode detected. Visit completion queued for sync.',
+                ),
+              ),
+            );
+          }
+        },
+        (updatedVisit) async {
+          analytics.logEvent('visit_completed', params: {'visit_id': visit.id});
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Visit marked as completed.'),
+                backgroundColor: Colors.green,
+              ),
+            );
+          }
+        },
+      );
+
+      if (mounted) {
+        _refreshVisitData(visit.id);
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _pendingActions.remove(visit.id));
+      }
+    }
   }
 
-  void _cancelVisit(VisitServiceModel visit) {
-    // Implement cancel visit logic
+  Future<void> _cancelVisit(VisitServiceModel visit) async {
+    if (_pendingActions.contains(visit.id)) {
+      return;
+    }
+
+    final reasonController = TextEditingController();
+    final shouldCancel =
+        await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) {
+            return StatefulBuilder(
+              builder: (context, setState) {
+                return AlertDialog(
+                  title: const Text('Cancel visit'),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Provide a reason for cancelling this visit.'),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: reasonController,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Cancellation reason',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(false),
+                      child: const Text('Keep Visit'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(true),
+                      child: const Text('Cancel Visit'),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        ) ??
+        false;
+
+    if (!shouldCancel) {
+      reasonController.dispose();
+      return;
+    }
+
+    setState(() => _pendingActions.add(visit.id));
+
+    try {
+      final repository = getIt<HealthcareRepository>();
+      final analytics = getIt<AnalyticsService>();
+      final trimmedReason = reasonController.text.trim();
+      final cancelPayload = <String, dynamic>{
+        if (trimmedReason.isNotEmpty) 'cancellation_reason': trimmedReason,
+      };
+
+      final result = await repository.cancelVisit(
+        visit.id,
+        reason: trimmedReason.isEmpty ? null : trimmedReason,
+      );
+
+      await result.fold<Future<void>>(
+        (failure) async {
+          if (failure is! NetworkFailure) {
+            throw Exception(failure.message);
+          }
+
+          final queue = getIt<OfflineQueueManager>();
+          await queue.queueOfflineOperation(
+            'visit_actions',
+            SyncOperation.create,
+            {'id': visit.id, 'action': 'cancel', ...cancelPayload},
+          );
+          analytics.logEvent(
+            'visit_cancel_queued',
+            params: {'visit_id': visit.id},
+          );
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Offline mode detected. Visit cancellation queued for sync.',
+                ),
+              ),
+            );
+          }
+        },
+        (_) async {
+          analytics.logEvent('visit_cancelled', params: {'visit_id': visit.id});
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Visit cancelled.'),
+                backgroundColor: Colors.redAccent,
+              ),
+            );
+          }
+        },
+      );
+
+      if (mounted) {
+        _refreshVisitData(visit.id);
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      reasonController.dispose();
+      if (mounted) {
+        setState(() => _pendingActions.remove(visit.id));
+      }
+    }
+  }
+
+  void _refreshVisitData(int visitId) {
+    for (final tab in VisitTab.values) {
+      ref.invalidate(visitListProvider(tab));
+    }
+    ref.invalidate(visitDetailProvider(visitId.toString()));
   }
 }

@@ -154,7 +154,7 @@ class AppTheme {
     borderRadius: BorderRadius.circular(12),
     boxShadow: [
       BoxShadow(
-        color: Colors.black.withOpacity(0.1),
+        color: Colors.black.withAlpha((255 * 0.1).round()),
         blurRadius: 8,
         offset: const Offset(0, 2),
       ),
@@ -167,7 +167,7 @@ class AppTheme {
     border: Border.all(color: emergencyColor, width: 2),
     boxShadow: [
       BoxShadow(
-        color: emergencyColor.withOpacity(0.2),
+        color: emergencyColor.withAlpha((255 * 0.2).round()),
         blurRadius: 8,
         offset: const Offset(0, 2),
       ),

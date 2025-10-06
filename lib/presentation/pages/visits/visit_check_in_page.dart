@@ -5,7 +5,9 @@ import '../../../core/analytics/analytics_service.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/sync/background_sync_service.dart';
 import '../../../core/sync/sync_service.dart';
+import '../../../data/models/visit_service_model.dart';
 import '../../../data/repositories/healthcare_repository.dart';
+import '../../providers/visit_provider.dart';
 
 import '../../../core/constants/app_constants.dart';
 
@@ -32,6 +34,7 @@ class _VisitCheckInPageState extends ConsumerState<VisitCheckInPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final visitAsync = ref.watch(visitDetailProvider(widget.visitId));
     
     return Scaffold(
       appBar: AppBar(
@@ -39,25 +42,53 @@ class _VisitCheckInPageState extends ConsumerState<VisitCheckInPage> {
         backgroundColor: theme.colorScheme.primary,
         foregroundColor: theme.colorScheme.onPrimary,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppConstants.defaultPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildVisitInfo(context),
-            const SizedBox(height: 24),
-            _buildLocationInfo(context),
-            const SizedBox(height: 24),
-            _buildCheckInNotes(context),
-            const SizedBox(height: 32),
-            _buildCheckInButton(context),
-          ],
+      body: visitAsync.when(
+        data: (visit) => SingleChildScrollView(
+          padding: const EdgeInsets.all(AppConstants.defaultPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildVisitInfo(context, visit),
+              const SizedBox(height: 24),
+              _buildLocationInfo(context, visit),
+              const SizedBox(height: 24),
+              _buildCheckInNotes(context),
+              const SizedBox(height: 32),
+              _buildCheckInButton(context, visit),
+            ],
+          ),
+        ),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppConstants.defaultPadding),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
+                const SizedBox(height: 12),
+                Text(
+                  'Unable to load visit details',
+                  style: theme.textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  error.toString(),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurface.withOpacity(0.6),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildVisitInfo(BuildContext context) {
+  Widget _buildVisitInfo(BuildContext context, VisitServiceModel visit) {
     final theme = Theme.of(context);
     
     return Card(
@@ -73,17 +104,20 @@ class _VisitCheckInPageState extends ConsumerState<VisitCheckInPage> {
               ),
             ),
             const SizedBox(height: 16),
-            _buildInfoRow('Patient', 'John Doe'),
-            _buildInfoRow('Service', 'General Consultation'),
-            _buildInfoRow('Scheduled Time', '09:00 - 10:00'),
-            _buildInfoRow('Assigned Staff', 'Dr. Smith'),
+            _buildInfoRow('Patient', visit.patientName),
+            _buildInfoRow('Service', visit.serviceName),
+            _buildInfoRow('Scheduled Date', visit.visitDate),
+            if (visit.timeDisplay.isNotEmpty)
+              _buildInfoRow('Scheduled Time', visit.timeDisplay),
+            _buildInfoRow('Assigned Staff', visit.staffName),
+            _buildInfoRow('Status', visit.statusDisplay),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildLocationInfo(BuildContext context) {
+  Widget _buildLocationInfo(BuildContext context, VisitServiceModel visit) {
     final theme = Theme.of(context);
     
     return Card(
@@ -108,12 +142,12 @@ class _VisitCheckInPageState extends ConsumerState<VisitCheckInPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    _currentLocation ?? 'Getting location...',
+                    _currentLocation ?? visit.visitLocation ?? 'Location not captured',
                     style: theme.textTheme.bodyMedium,
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.refresh),
+                  icon: const Icon(Icons.gps_fixed),
                   onPressed: _getCurrentLocation,
                 ),
               ],
@@ -125,6 +159,15 @@ class _VisitCheckInPageState extends ConsumerState<VisitCheckInPage> {
                 color: theme.colorScheme.onSurface.withOpacity(0.6),
               ),
             ),
+            if (visit.checkInLocation != null && visit.checkInLocation!.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Last recorded check-in: ${visit.checkInLocation}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurface.withOpacity(0.6),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -157,11 +200,11 @@ class _VisitCheckInPageState extends ConsumerState<VisitCheckInPage> {
     );
   }
 
-  Widget _buildCheckInButton(BuildContext context) {
+  Widget _buildCheckInButton(BuildContext context, VisitServiceModel visit) {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton.icon(
-        onPressed: _isLoading ? null : _performCheckIn,
+        onPressed: _isLoading ? null : () => _performCheckIn(visit),
         icon: _isLoading
             ? const SizedBox(
                 height: 20,
@@ -220,7 +263,7 @@ class _VisitCheckInPageState extends ConsumerState<VisitCheckInPage> {
     }
   }
 
-  void _performCheckIn() async {
+  void _performCheckIn(VisitServiceModel visit) async {
     setState(() => _isLoading = true);
 
     try {
@@ -237,7 +280,7 @@ class _VisitCheckInPageState extends ConsumerState<VisitCheckInPage> {
       // Try online first via repository
       final repo = getIt<HealthcareRepository>();
       final analytics = getIt<AnalyticsService>();
-      final visitId = int.tryParse(widget.visitId) ?? 0;
+      final visitId = visit.id;
       final result = await repo.checkInVisit(visitId, checkInData);
 
       await result.fold(
@@ -274,8 +317,11 @@ class _VisitCheckInPageState extends ConsumerState<VisitCheckInPage> {
           }
         },
       );
-
       if (mounted) {
+        for (final tab in VisitTab.values) {
+          ref.invalidate(visitListProvider(tab));
+        }
+        ref.invalidate(visitDetailProvider(widget.visitId));
         Navigator.pop(context);
       }
     } catch (e) {

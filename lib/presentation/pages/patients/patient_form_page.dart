@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/app_router.dart';
+import '../../providers/patient_form_provider.dart';
 
 class PatientFormPage extends ConsumerStatefulWidget {
   final String? patientId;
@@ -477,10 +478,10 @@ class _PatientFormPageState extends ConsumerState<PatientFormPage> {
 
       if (_isEditing) {
         // Update patient
-        // await ref.read(patientFormProvider.notifier).updatePatient(widget.patientId!, patientData);
+        await ref.read(patientFormProvider.notifier).updatePatient(widget.patientId!, patientData);
       } else {
         // Create patient
-        // await ref.read(patientFormProvider.notifier).createPatient(patientData);
+        await ref.read(patientFormProvider.notifier).createPatient(patientData);
       }
 
       if (mounted) {
@@ -540,7 +541,7 @@ class _PatientFormPageState extends ConsumerState<PatientFormPage> {
 
     try {
       // Delete patient
-      // await ref.read(patientFormProvider.notifier).deletePatient(widget.patientId!);
+      await ref.read(patientFormProvider.notifier).deletePatient(widget.patientId!);
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -10,11 +10,45 @@ import 'persona_provider.dart';
 
 enum VisitTab { today, scheduled, inProgress, completed }
 
+class VisitFilters {
+  final String serviceType;
+  final String priority;
+  final String? startDate;
+  final String? endDate;
+
+  const VisitFilters({
+    this.serviceType = 'all',
+    this.priority = 'all',
+    this.startDate,
+    this.endDate,
+  });
+
+  VisitFilters copyWith({
+    String? serviceType,
+    String? priority,
+    String? startDate,
+    String? endDate,
+  }) {
+    return VisitFilters(
+      serviceType: serviceType ?? this.serviceType,
+      priority: priority ?? this.priority,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+    );
+  }
+
+  bool get hasFilters =>
+      serviceType != 'all' || priority != 'all' || startDate != null || endDate != null;
+}
+
+final visitFiltersProvider = StateProvider<VisitFilters>((ref) => const VisitFilters());
+
 final visitListProvider = FutureProvider.family.autoDispose<List<VisitServiceModel>, VisitTab>((ref, tab) async {
   final repository = getIt<HealthcareRepository>();
   final persona = ref.watch(mobilePersonaProvider);
   final authState = ref.watch(authProvider);
   final user = authState.user;
+  final filters = ref.watch(visitFiltersProvider);
 
   int? staffId;
   int? patientId;
@@ -39,14 +73,22 @@ final visitListProvider = FutureProvider.family.autoDispose<List<VisitServiceMod
       endDate = today;
       break;
     case VisitTab.scheduled:
-      status = 'scheduled';
+      status = 'Scheduled';
       break;
     case VisitTab.inProgress:
-      status = 'in_progress';
+      status = 'In Progress';
       break;
     case VisitTab.completed:
-      status = 'completed';
+      status = 'Completed';
       break;
+  }
+
+  if (filters.startDate != null) {
+    startDate = filters.startDate;
+  }
+
+  if (filters.endDate != null) {
+    endDate = filters.endDate;
   }
 
   final result = await repository.getVisitServices(
@@ -55,6 +97,8 @@ final visitListProvider = FutureProvider.family.autoDispose<List<VisitServiceMod
     patientId: patientId,
     staffId: staffId,
     status: status,
+    serviceType: filters.serviceType == 'all' ? null : filters.serviceType,
+    priority: filters.priority == 'all' ? null : filters.priority,
     startDate: startDate,
     endDate: endDate,
   );

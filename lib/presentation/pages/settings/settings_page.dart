@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/di/injection.dart';
+import '../../../core/storage/local_storage_service.dart';
 import '../../../domain/entities/app_settings.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -16,9 +18,7 @@ class SettingsPage extends ConsumerWidget {
     final authState = ref.watch(authProvider);
 
     if (settingsState.isLoading) {
-      return const Scaffold(
-        body: Center(child: AppLoading.circular()),
-      );
+      return const Scaffold(body: Center(child: AppLoading.circular()));
     }
 
     return Scaffold(
@@ -36,18 +36,13 @@ class SettingsPage extends ConsumerWidget {
                 ),
               ),
               const PopupMenuItem(
-                value: 'import',
-                child: ListTile(
-                  leading: Icon(Icons.upload),
-                  title: Text('Import Settings'),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-              const PopupMenuItem(
                 value: 'reset',
                 child: ListTile(
                   leading: Icon(Icons.restore, color: Colors.red),
-                  title: Text('Reset Settings', style: TextStyle(color: Colors.red)),
+                  title: Text(
+                    'Reset Settings',
+                    style: TextStyle(color: Colors.red),
+                  ),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
@@ -146,16 +141,16 @@ class SettingsPage extends ConsumerWidget {
               children: [
                 Text(
                   user.name,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   user.email,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.grey[600],
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
                 ),
               ],
             ),
@@ -184,7 +179,11 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildThemeModeTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildThemeModeTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return ListTile(
       leading: const Icon(Icons.palette_outlined),
       title: const Text('Theme'),
@@ -193,7 +192,11 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildLanguageTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildLanguageTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return ListTile(
       leading: const Icon(Icons.language_outlined),
       title: const Text('Language'),
@@ -202,7 +205,11 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildFontSizeTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildFontSizeTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return ListTile(
       leading: const Icon(Icons.text_fields_outlined),
       title: const Text('Font Size'),
@@ -211,167 +218,241 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildNotificationsTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildNotificationsTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return SwitchListTile(
       secondary: const Icon(Icons.notifications_outlined),
       title: const Text('Notifications'),
       subtitle: const Text('Enable all notifications'),
       value: settings.isNotificationsEnabled,
-      onChanged: (value) => ref.read(settingsProvider.notifier).updateNotificationSettings(
-        isNotificationsEnabled: value,
-        isPushNotificationsEnabled: value ? settings.isPushNotificationsEnabled : false,
-        isEmailNotificationsEnabled: value ? settings.isEmailNotificationsEnabled : false,
-      ),
+      onChanged: (value) => ref
+          .read(settingsProvider.notifier)
+          .updateNotificationSettings(
+            isNotificationsEnabled: value,
+            isPushNotificationsEnabled: value
+                ? settings.isPushNotificationsEnabled
+                : false,
+            isEmailNotificationsEnabled: value
+                ? settings.isEmailNotificationsEnabled
+                : false,
+          ),
     );
   }
 
-  Widget _buildPushNotificationsTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildPushNotificationsTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return SwitchListTile(
       secondary: const Icon(Icons.push_pin_outlined),
       title: const Text('Push Notifications'),
       subtitle: const Text('Receive push notifications'),
       value: settings.isPushNotificationsEnabled,
-      onChanged: settings.isNotificationsEnabled ? (value) =>
-        ref.read(settingsProvider.notifier).updateNotificationSettings(
-          isPushNotificationsEnabled: value,
-        ) : null,
+      onChanged: settings.isNotificationsEnabled
+          ? (value) => ref
+                .read(settingsProvider.notifier)
+                .updateNotificationSettings(isPushNotificationsEnabled: value)
+          : null,
     );
   }
 
-  Widget _buildEmailNotificationsTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildEmailNotificationsTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return SwitchListTile(
       secondary: const Icon(Icons.email_outlined),
       title: const Text('Email Notifications'),
       subtitle: const Text('Receive email notifications'),
       value: settings.isEmailNotificationsEnabled,
-      onChanged: settings.isNotificationsEnabled ? (value) =>
-        ref.read(settingsProvider.notifier).updateNotificationSettings(
-          isEmailNotificationsEnabled: value,
-        ) : null,
+      onChanged: settings.isNotificationsEnabled
+          ? (value) => ref
+                .read(settingsProvider.notifier)
+                .updateNotificationSettings(isEmailNotificationsEnabled: value)
+          : null,
     );
   }
 
-  Widget _buildNotificationFrequencyTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildNotificationFrequencyTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return ListTile(
       leading: const Icon(Icons.schedule_outlined),
       title: const Text('Notification Frequency'),
-      subtitle: Text(_getNotificationFrequencyDisplayName(settings.notificationFrequency)),
+      subtitle: Text(
+        _getNotificationFrequencyDisplayName(settings.notificationFrequency),
+      ),
       enabled: settings.isNotificationsEnabled,
-      onTap: settings.isNotificationsEnabled ? () =>
-        _showNotificationFrequencyDialog(context, ref, settings.notificationFrequency) : null,
+      onTap: settings.isNotificationsEnabled
+          ? () => _showNotificationFrequencyDialog(
+              context,
+              ref,
+              settings.notificationFrequency,
+            )
+          : null,
     );
   }
 
-  Widget _buildSoundTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildSoundTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return SwitchListTile(
       secondary: const Icon(Icons.volume_up_outlined),
       title: const Text('Sound'),
       subtitle: const Text('Play notification sounds'),
       value: settings.isSoundEnabled,
-      onChanged: (value) => ref.read(settingsProvider.notifier).updateNotificationSettings(),
+      onChanged: (value) =>
+          ref.read(settingsProvider.notifier).updateNotificationSettings(),
     );
   }
 
-  Widget _buildVibrationTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildVibrationTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return SwitchListTile(
       secondary: const Icon(Icons.vibration_outlined),
       title: const Text('Vibration'),
       subtitle: const Text('Vibrate for notifications'),
       value: settings.isVibrationEnabled,
-      onChanged: (value) => ref.read(settingsProvider.notifier).updateNotificationSettings(),
+      onChanged: (value) =>
+          ref.read(settingsProvider.notifier).updateNotificationSettings(),
     );
   }
 
-  Widget _buildBiometricTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildBiometricTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return SwitchListTile(
       secondary: const Icon(Icons.fingerprint_outlined),
       title: const Text('Biometric Authentication'),
       subtitle: const Text('Use fingerprint or face unlock'),
       value: settings.isBiometricEnabled,
-      onChanged: (value) => ref.read(settingsProvider.notifier).updateSecuritySettings(
-        isBiometricEnabled: value,
-      ),
+      onChanged: (value) => ref
+          .read(settingsProvider.notifier)
+          .updateSecuritySettings(isBiometricEnabled: value),
     );
   }
 
-  Widget _buildAutoLockTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildAutoLockTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return SwitchListTile(
       secondary: const Icon(Icons.lock_clock_outlined),
       title: const Text('Auto Lock'),
       subtitle: const Text('Automatically lock the app'),
       value: settings.isAutoLockEnabled,
-      onChanged: (value) => ref.read(settingsProvider.notifier).updateSecuritySettings(
-        isAutoLockEnabled: value,
-      ),
+      onChanged: (value) => ref
+          .read(settingsProvider.notifier)
+          .updateSecuritySettings(isAutoLockEnabled: value),
     );
   }
 
-  Widget _buildAutoLockDurationTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildAutoLockDurationTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return ListTile(
       leading: const Icon(Icons.timer_outlined),
       title: const Text('Auto Lock Duration'),
       subtitle: Text('${settings.autoLockDuration} minutes'),
-      onTap: () => _showAutoLockDurationDialog(context, ref, settings.autoLockDuration),
+      onTap: () =>
+          _showAutoLockDurationDialog(context, ref, settings.autoLockDuration),
     );
   }
 
-  Widget _buildLocationTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildLocationTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return SwitchListTile(
       secondary: const Icon(Icons.location_on_outlined),
       title: const Text('Location Services'),
       subtitle: const Text('Allow location access'),
       value: settings.isLocationEnabled,
-      onChanged: (value) => ref.read(settingsProvider.notifier).updatePrivacySettings(
-        isLocationEnabled: value,
-      ),
+      onChanged: (value) => ref
+          .read(settingsProvider.notifier)
+          .updatePrivacySettings(isLocationEnabled: value),
     );
   }
 
-  Widget _buildAnalyticsTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildAnalyticsTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return SwitchListTile(
       secondary: const Icon(Icons.analytics_outlined),
       title: const Text('Analytics'),
       subtitle: const Text('Help improve the app'),
       value: settings.isAnalyticsEnabled,
-      onChanged: (value) => ref.read(settingsProvider.notifier).updatePrivacySettings(
-        isAnalyticsEnabled: value,
-      ),
+      onChanged: (value) => ref
+          .read(settingsProvider.notifier)
+          .updatePrivacySettings(isAnalyticsEnabled: value),
     );
   }
 
-  Widget _buildCrashReportingTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildCrashReportingTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return SwitchListTile(
       secondary: const Icon(Icons.bug_report_outlined),
       title: const Text('Crash Reporting'),
       subtitle: const Text('Send crash reports'),
       value: settings.isCrashReportingEnabled,
-      onChanged: (value) => ref.read(settingsProvider.notifier).updatePrivacySettings(
-        isCrashReportingEnabled: value,
-      ),
+      onChanged: (value) => ref
+          .read(settingsProvider.notifier)
+          .updatePrivacySettings(isCrashReportingEnabled: value),
     );
   }
 
-  Widget _buildDataSaverTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildDataSaverTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return SwitchListTile(
       secondary: const Icon(Icons.data_saver_on_outlined),
       title: const Text('Data Saver'),
       subtitle: const Text('Reduce data usage'),
       value: settings.isDataSaverEnabled,
-      onChanged: (value) => ref.read(settingsProvider.notifier).updateDataSettings(
-        isDataSaverEnabled: value,
-      ),
+      onChanged: (value) => ref
+          .read(settingsProvider.notifier)
+          .updateDataSettings(isDataSaverEnabled: value),
     );
   }
 
-  Widget _buildAutoDownloadTile(BuildContext context, WidgetRef ref, AppSettings settings) {
+  Widget _buildAutoDownloadTile(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
     return SwitchListTile(
       secondary: const Icon(Icons.download_outlined),
       title: const Text('Auto Download'),
       subtitle: const Text('Automatically download content'),
       value: settings.isAutoDownloadEnabled,
-      onChanged: (value) => ref.read(settingsProvider.notifier).updateDataSettings(
-        isAutoDownloadEnabled: value,
-      ),
+      onChanged: (value) => ref
+          .read(settingsProvider.notifier)
+          .updateDataSettings(isAutoDownloadEnabled: value),
     );
   }
 
@@ -395,7 +476,9 @@ class SettingsPage extends ConsumerWidget {
     return ListTile(
       leading: const Icon(Icons.info_outlined),
       title: const Text('Version'),
-      subtitle: Text('${AppConstants.appVersion} (${AppConstants.buildNumber})'),
+      subtitle: Text(
+        '${AppConstants.appVersion} (${AppConstants.buildNumber})',
+      ),
     );
   }
 
@@ -448,7 +531,11 @@ class SettingsPage extends ConsumerWidget {
   }
 
   // Dialog methods
-  void _showThemeModeDialog(BuildContext context, WidgetRef ref, AppThemeMode currentMode) {
+  void _showThemeModeDialog(
+    BuildContext context,
+    WidgetRef ref,
+    AppThemeMode currentMode,
+  ) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -473,7 +560,11 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  void _showLanguageDialog(BuildContext context, WidgetRef ref, AppLanguage currentLanguage) {
+  void _showLanguageDialog(
+    BuildContext context,
+    WidgetRef ref,
+    AppLanguage currentLanguage,
+  ) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -501,7 +592,11 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  void _showFontSizeDialog(BuildContext context, WidgetRef ref, FontSize currentSize) {
+  void _showFontSizeDialog(
+    BuildContext context,
+    WidgetRef ref,
+    FontSize currentSize,
+  ) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -526,7 +621,11 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  void _showNotificationFrequencyDialog(BuildContext context, WidgetRef ref, NotificationFrequency currentFrequency) {
+  void _showNotificationFrequencyDialog(
+    BuildContext context,
+    WidgetRef ref,
+    NotificationFrequency currentFrequency,
+  ) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -540,7 +639,9 @@ class SettingsPage extends ConsumerWidget {
               groupValue: currentFrequency,
               onChanged: (value) {
                 if (value != null) {
-                  ref.read(settingsProvider.notifier).updateNotificationSettings(frequency: value);
+                  ref
+                      .read(settingsProvider.notifier)
+                      .updateNotificationSettings(frequency: value);
                   Navigator.of(context).pop();
                 }
               },
@@ -551,7 +652,11 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  void _showAutoLockDurationDialog(BuildContext context, WidgetRef ref, int currentDuration) {
+  void _showAutoLockDurationDialog(
+    BuildContext context,
+    WidgetRef ref,
+    int currentDuration,
+  ) {
     final durations = [1, 2, 5, 10, 15, 30, 60];
 
     showDialog(
@@ -567,7 +672,9 @@ class SettingsPage extends ConsumerWidget {
               groupValue: currentDuration,
               onChanged: (value) {
                 if (value != null) {
-                  ref.read(settingsProvider.notifier).updateSecuritySettings(autoLockDuration: value);
+                  ref
+                      .read(settingsProvider.notifier)
+                      .updateSecuritySettings(autoLockDuration: value);
                   Navigator.of(context).pop();
                 }
               },
@@ -602,19 +709,23 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  void _handleMenuAction(BuildContext context, WidgetRef ref, String action) {
+  Future<void> _handleMenuAction(
+    BuildContext context,
+    WidgetRef ref,
+    String action,
+  ) async {
     switch (action) {
       case 'export':
-        ref.read(settingsProvider.notifier).exportSettings();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Settings exported successfully')),
+        await ref.read(settingsProvider.notifier).exportSettings();
+        final exportPath = getIt<LocalStorageService>().getString(
+          'settings_export_last_path',
         );
-        break;
-      case 'import':
-        // TODO: Implement file picker for importing settings
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Import feature coming soon')),
-        );
+        final message = exportPath != null
+            ? 'Settings exported to $exportPath'
+            : 'Settings exported successfully';
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
         break;
       case 'reset':
         _showResetSettingsDialog(context, ref);
@@ -627,7 +738,9 @@ class SettingsPage extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Reset Settings'),
-        content: const Text('Are you sure you want to reset all settings to default? This action cannot be undone.'),
+        content: const Text(
+          'Are you sure you want to reset all settings to default? This action cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),

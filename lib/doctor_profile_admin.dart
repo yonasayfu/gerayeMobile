@@ -972,7 +972,7 @@ class _StaffManagementPageState extends State<StaffManagementPage> with TickerPr
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
             leading: CircleAvatar(
-              backgroundColor: statusColor.withOpacity(0.2),
+              backgroundColor: statusColor.withAlpha((255 * 0.2).round()),
               child: Text(staff['name'][0], style: TextStyle(color: statusColor)),
             ),
             title: Text(staff['name']),
@@ -988,7 +988,7 @@ class _StaffManagementPageState extends State<StaffManagementPage> with TickerPr
               children: [
                 Chip(
                   label: Text(staff['status']),
-                  backgroundColor: statusColor.withOpacity(0.2),
+                  backgroundColor: statusColor.withAlpha((255 * 0.2).round()),
                   labelStyle: TextStyle(color: statusColor, fontSize: 12),
                 ),
                 const Icon(Icons.arrow_forward_ios, size: 16),
@@ -1257,7 +1257,7 @@ class _StaffManagementPageState extends State<StaffManagementPage> with TickerPr
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 decoration: const InputDecoration(labelText: 'Status'),
-                value: staff['status'],
+                initialValue: staff['status'],
                 items: const [
                   DropdownMenuItem(value: 'Active', child: Text('Active')),
                   DropdownMenuItem(value: 'On Leave', child: Text('On Leave')),
@@ -1268,7 +1268,7 @@ class _StaffManagementPageState extends State<StaffManagementPage> with TickerPr
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 decoration: const InputDecoration(labelText: 'Shift'),
-                value: staff['shift'],
+                initialValue: staff['shift'],
                 items: const [
                   DropdownMenuItem(value: 'Morning', child: Text('Morning')),
                   DropdownMenuItem(value: 'Evening', child: Text('Evening')),
@@ -1561,7 +1561,7 @@ class _AdminChatPageState extends State<AdminChatPage> {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.1),
+                color: Colors.black.withAlpha((255 * 0.1).round()),
                 blurRadius: 4,
                 offset: const Offset(0, 2),
               ),
@@ -1601,13 +1601,13 @@ class _AdminChatPageState extends State<AdminChatPage> {
         color: Theme.of(context).colorScheme.surface,
         border: Border(
           top: BorderSide(
-            color: Colors.grey.withOpacity(0.3),
+            color: Colors.grey.withAlpha((255 * 0.3).round()),
             width: 1,
           ),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Theme.of(context).colorScheme.surfaceContainerHighest.withAlpha((255 * 0.05).round()),
             blurRadius: 8,
             offset: const Offset(0, -2),
           ),
@@ -1631,11 +1631,11 @@ class _AdminChatPageState extends State<AdminChatPage> {
                     hintText: 'Type a message...',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide(color: Colors.grey.withOpacity(0.3)),
+                      borderSide: BorderSide(color: Colors.grey.withAlpha((255 * 0.3).round())),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide(color: Colors.grey.withOpacity(0.3)),
+                      borderSide: BorderSide(color: Colors.grey.withAlpha((255 * 0.3).round())),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(24),
@@ -1643,7 +1643,7 @@ class _AdminChatPageState extends State<AdminChatPage> {
                     ),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     filled: true,
-                    fillColor: Colors.grey.withOpacity(0.1),
+                    fillColor: Colors.grey.withAlpha((255 * 0.1).round()),
                   ),
                 ),
               ),
@@ -1657,7 +1657,7 @@ class _AdminChatPageState extends State<AdminChatPage> {
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+                    color: Theme.of(context).colorScheme.primary.withAlpha((255 * 0.3).round()),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -1830,7 +1830,7 @@ class AdminSettingsPage extends StatelessWidget {
 
           // Danger Zone
           Card(
-            color: Colors.red.withOpacity(0.1),
+            color: Colors.red.withAlpha((255 * 0.1).round()),
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(

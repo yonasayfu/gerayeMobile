@@ -1,13 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/app_router.dart';
 import '../../../data/models/patient_model.dart';
+import '../../providers/patient_provider.dart';
 import '../../widgets/healthcare/patient_card.dart';
 import '../../widgets/common/loading_widget.dart';
 import '../../widgets/common/error_widget.dart';
-import '../../widgets/common/search_bar.dart';
 
 class PatientsPage extends ConsumerStatefulWidget {
   const PatientsPage({super.key});
@@ -19,6 +21,7 @@ class PatientsPage extends ConsumerStatefulWidget {
 class _PatientsPageState extends ConsumerState<PatientsPage> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  Timer? _searchDebounce;
   
   String _selectedStatus = 'all';
   String _sortBy = 'name';
@@ -27,33 +30,36 @@ class _PatientsPageState extends ConsumerState<PatientsPage> {
   @override
   void initState() {
     super.initState();
-    _loadPatients();
     _scrollController.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadPatients());
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
-  void _loadPatients() {
-    // Load patients from provider
-    // ref.read(patientsProvider.notifier).loadPatients();
+  void _loadPatients({bool refresh = false}) {
+    ref.read(patientListProvider.notifier).loadPatients(refresh: refresh);
   }
 
   void _onScroll() {
     if (_scrollController.position.pixels >= 
         _scrollController.position.maxScrollExtent - 200) {
-      // Load more patients
-      // ref.read(patientsProvider.notifier).loadMorePatients();
+      final state = ref.read(patientListProvider);
+      if (!state.isLoading && !state.isLoadingMore && state.hasMore) {
+        ref.read(patientListProvider.notifier).loadMore();
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final patientsState = ref.watch(patientListProvider);
     
     return Scaffold(
       appBar: AppBar(
@@ -78,7 +84,7 @@ class _PatientsPageState extends ConsumerState<PatientsPage> {
           
           // Patients list
           Expanded(
-            child: _buildPatientsList(context),
+            child: _buildPatientsList(context, patientsState),
           ),
         ],
       ),
@@ -166,7 +172,7 @@ class _PatientsPageState extends ConsumerState<PatientsPage> {
         setState(() {
           _selectedStatus = selected ? value : 'all';
         });
-        _performSearch();
+        ref.read(patientListProvider.notifier).updateStatus(_selectedStatus);
       },
       backgroundColor: theme.colorScheme.surfaceVariant.withOpacity(0.5),
       selectedColor: theme.colorScheme.primary.withOpacity(0.2),
@@ -178,28 +184,36 @@ class _PatientsPageState extends ConsumerState<PatientsPage> {
     );
   }
 
-  Widget _buildPatientsList(BuildContext context) {
-    // Mock data for demonstration
-    final patients = _getMockPatients();
-    
-    if (patients.isEmpty) {
+  Widget _buildPatientsList(BuildContext context, PatientListState state) {
+    if (state.isInitialLoad) {
+      return const LoadingWidget(message: 'Loading patients...');
+    }
+
+    if (state.error != null && state.patients.isEmpty) {
+      return CustomErrorWidget(
+        message: state.error!,
+        onRetry: () => _loadPatients(refresh: true),
+      );
+    }
+
+    if (state.showEmpty) {
       return _buildEmptyState(context);
     }
     
     return RefreshIndicator(
       onRefresh: () async {
-        _loadPatients();
+        await ref.read(patientListProvider.notifier).refresh();
       },
       child: ListView.builder(
         controller: _scrollController,
         padding: const EdgeInsets.all(8),
-        itemCount: patients.length + 1, // +1 for loading indicator
+        itemCount: state.patients.length + (state.isLoadingMore ? 1 : 0),
         itemBuilder: (context, index) {
-          if (index == patients.length) {
+          if (index >= state.patients.length) {
             return _buildLoadingIndicator();
           }
           
-          final patient = patients[index];
+          final patient = state.patients[index];
           return PatientCard(
             patient: patient,
             onTap: () => AppNavigation.toPatientDetail(context, patient.id.toString()),
@@ -258,13 +272,12 @@ class _PatientsPageState extends ConsumerState<PatientsPage> {
   }
 
   void _performSearch() {
-    // Implement search logic
-    // ref.read(patientsProvider.notifier).searchPatients(
-    //   query: _searchController.text,
-    //   status: _selectedStatus,
-    //   sortBy: _sortBy,
-    //   sortOrder: _sortOrder,
-    // );
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
+      ref
+          .read(patientListProvider.notifier)
+          .updateSearch(_searchController.text);
+    });
   }
 
   void _showFilterDialog() {
@@ -331,7 +344,10 @@ class _PatientsPageState extends ConsumerState<PatientsPage> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
-              _performSearch();
+              ref.read(patientListProvider.notifier).updateSort(
+                    sortBy: _sortBy,
+                    sortOrder: _sortOrder,
+                  );
             },
             child: const Text('Apply'),
           ),
@@ -350,59 +366,5 @@ class _PatientsPageState extends ConsumerState<PatientsPage> {
   void _messagePatient(PatientModel patient) {
     // Navigate to chat with patient
     // AppNavigation.toChat(context, patient.id.toString(), userName: patient.fullName);
-  }
-
-  List<PatientModel> _getMockPatients() {
-    // Mock data for demonstration
-    return [
-      PatientModel(
-        id: 1,
-        fullName: 'John Doe',
-        email: 'john.doe@email.com',
-        phoneNumber: '+1234567890',
-        dateOfBirth: '1985-06-15',
-        gender: 'male',
-        address: '123 Main St',
-        city: 'New York',
-        bloodType: 'O+',
-        height: 175.0,
-        weight: 70.0,
-        status: 'active',
-        createdAt: '2024-01-15T10:30:00Z',
-        updatedAt: '2024-01-15T10:30:00Z',
-      ),
-      PatientModel(
-        id: 2,
-        fullName: 'Jane Smith',
-        email: 'jane.smith@email.com',
-        phoneNumber: '+1234567891',
-        dateOfBirth: '1990-03-22',
-        gender: 'female',
-        address: '456 Oak Ave',
-        city: 'Los Angeles',
-        bloodType: 'A+',
-        height: 165.0,
-        weight: 60.0,
-        status: 'active',
-        createdAt: '2024-01-14T14:20:00Z',
-        updatedAt: '2024-01-14T14:20:00Z',
-      ),
-      PatientModel(
-        id: 3,
-        fullName: 'Robert Johnson',
-        email: 'robert.j@email.com',
-        phoneNumber: '+1234567892',
-        dateOfBirth: '1978-11-08',
-        gender: 'male',
-        address: '789 Pine St',
-        city: 'Chicago',
-        bloodType: 'B+',
-        height: 180.0,
-        weight: 85.0,
-        status: 'active',
-        createdAt: '2024-01-13T09:15:00Z',
-        updatedAt: '2024-01-13T09:15:00Z',
-      ),
-    ];
   }
 }

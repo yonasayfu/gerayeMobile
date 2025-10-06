@@ -5,7 +5,9 @@ import '../../../core/analytics/analytics_service.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/sync/background_sync_service.dart';
 import '../../../core/sync/sync_service.dart';
+import '../../../data/models/visit_service_model.dart';
 import '../../../data/repositories/healthcare_repository.dart';
+import '../../providers/visit_provider.dart';
 
 import '../../../core/constants/app_constants.dart';
 
@@ -28,10 +30,12 @@ class _VisitCheckOutPageState extends ConsumerState<VisitCheckOutPage> {
   bool _followUpRequired = false;
   DateTime? _followUpDate;
   double _rating = 0;
+  bool _initializedFromVisit = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final visitAsync = ref.watch(visitDetailProvider(widget.visitId));
     
     return Scaffold(
       appBar: AppBar(
@@ -39,31 +43,103 @@ class _VisitCheckOutPageState extends ConsumerState<VisitCheckOutPage> {
         backgroundColor: theme.colorScheme.primary,
         foregroundColor: theme.colorScheme.onPrimary,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppConstants.defaultPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildVisitSummary(context),
-            const SizedBox(height: 24),
-            _buildTreatmentInfo(context),
-            const SizedBox(height: 24),
-            _buildMedicationsInfo(context),
-            const SizedBox(height: 24),
-            _buildFollowUpSection(context),
-            const SizedBox(height: 24),
-            _buildRatingSection(context),
-            const SizedBox(height: 24),
-            _buildNotesSection(context),
-            const SizedBox(height: 32),
-            _buildCheckOutButton(context),
-          ],
+      body: visitAsync.when(
+        data: (visit) {
+          _hydrateFromVisit(visit);
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(AppConstants.defaultPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildVisitSummary(context, visit),
+                const SizedBox(height: 24),
+                _buildTreatmentInfo(context),
+                const SizedBox(height: 24),
+                _buildMedicationsInfo(context),
+                const SizedBox(height: 24),
+                _buildFollowUpSection(context),
+                const SizedBox(height: 24),
+                _buildRatingSection(context),
+                const SizedBox(height: 24),
+                _buildNotesSection(context),
+                const SizedBox(height: 32),
+                _buildCheckOutButton(context, visit),
+              ],
+            ),
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppConstants.defaultPadding),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
+                const SizedBox(height: 12),
+                Text(
+                  'Unable to load visit details',
+                  style: theme.textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  error.toString(),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurface.withOpacity(0.6),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildVisitSummary(BuildContext context) {
+  void _hydrateFromVisit(VisitServiceModel visit) {
+    if (_initializedFromVisit) {
+      return;
+    }
+
+    _initializedFromVisit = true;
+
+    if ((visit.treatmentProvided?.isNotEmpty ?? false) &&
+        _treatmentController.text.isEmpty) {
+      _treatmentController.text = visit.treatmentProvided!;
+    }
+
+    if ((visit.medicationsAdministered?.isNotEmpty ?? false) &&
+        _medicationsController.text.isEmpty) {
+      _medicationsController.text = visit.medicationsAdministered!;
+    }
+
+    if ((visit.serviceNotes?.isNotEmpty ?? false) &&
+        _notesController.text.isEmpty) {
+      _notesController.text = visit.serviceNotes!;
+    }
+
+    if ((visit.followUpNotes?.isNotEmpty ?? false) &&
+        _followUpController.text.isEmpty) {
+      _followUpController.text = visit.followUpNotes!;
+    }
+
+    final parsedFollowUpDate = visit.followUpDate != null && visit.followUpDate!.isNotEmpty
+        ? DateTime.tryParse(visit.followUpDate!)
+        : null;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _followUpRequired = visit.followUpRequired;
+        _followUpDate = parsedFollowUpDate ?? _followUpDate;
+        _rating = visit.rating ?? _rating;
+      });
+    });
+  }
+
+  Widget _buildVisitSummary(BuildContext context, VisitServiceModel visit) {
     final theme = Theme.of(context);
     
     return Card(
@@ -79,10 +155,14 @@ class _VisitCheckOutPageState extends ConsumerState<VisitCheckOutPage> {
               ),
             ),
             const SizedBox(height: 16),
-            _buildInfoRow('Patient', 'John Doe'),
-            _buildInfoRow('Service', 'General Consultation'),
-            _buildInfoRow('Check-in Time', '09:05 AM'),
-            _buildInfoRow('Duration', '55 minutes'),
+            _buildInfoRow('Patient', visit.patientName),
+            _buildInfoRow('Service', visit.serviceName),
+            if (visit.actualStartTime != null)
+              _buildInfoRow('Check-in Time', visit.actualStartTime!),
+            if (visit.actualDuration != null)
+              _buildInfoRow('Duration', visit.durationDisplay),
+            if (visit.visitLocation != null)
+              _buildInfoRow('Location', visit.visitLocation!),
           ],
         ),
       ),
@@ -268,11 +348,11 @@ class _VisitCheckOutPageState extends ConsumerState<VisitCheckOutPage> {
     );
   }
 
-  Widget _buildCheckOutButton(BuildContext context) {
+  Widget _buildCheckOutButton(BuildContext context, VisitServiceModel visit) {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton.icon(
-        onPressed: _isLoading ? null : _performCheckOut,
+        onPressed: _isLoading ? null : () => _performCheckOut(visit),
         icon: _isLoading
             ? const SizedBox(
                 height: 20,
@@ -332,7 +412,7 @@ class _VisitCheckOutPageState extends ConsumerState<VisitCheckOutPage> {
     }
   }
 
-  void _performCheckOut() async {
+  void _performCheckOut(VisitServiceModel visit) async {
     setState(() => _isLoading = true);
 
     try {
@@ -354,7 +434,7 @@ class _VisitCheckOutPageState extends ConsumerState<VisitCheckOutPage> {
       // Try online first via repository
       final repo = getIt<HealthcareRepository>();
       final analytics = getIt<AnalyticsService>();
-      final visitId = int.tryParse(widget.visitId) ?? 0;
+      final visitId = visit.id;
       final result = await repo.checkOutVisit(visitId, checkOutData);
 
       await result.fold(
@@ -391,8 +471,11 @@ class _VisitCheckOutPageState extends ConsumerState<VisitCheckOutPage> {
           }
         },
       );
-
       if (mounted) {
+        for (final tab in VisitTab.values) {
+          ref.invalidate(visitListProvider(tab));
+        }
+        ref.invalidate(visitDetailProvider(widget.visitId));
         Navigator.pop(context);
       }
     } catch (e) {

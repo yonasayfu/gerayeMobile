@@ -186,11 +186,17 @@ class VisitServiceModel extends Equatable {
   String get staffName => assignedStaff?.displayName ?? 'Unassigned';
   String get serviceName => service?.name ?? serviceType;
   
-  bool get isScheduled => status.toLowerCase() == 'scheduled';
-  bool get isInProgress => status.toLowerCase() == 'in_progress';
-  bool get isCompleted => status.toLowerCase() == 'completed';
-  bool get isCancelled => status.toLowerCase() == 'cancelled';
-  bool get isNoShow => status.toLowerCase() == 'no_show';
+  String get _normalizedStatus => _normalizeStatus(status);
+
+  static String _normalizeStatus(String value) =>
+      value.trim().toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_');
+
+  bool get isScheduled => _normalizedStatus == 'scheduled';
+  bool get isInProgress => _normalizedStatus == 'in_progress';
+  bool get isCompleted => _normalizedStatus == 'completed';
+  bool get isCancelled => _normalizedStatus == 'cancelled';
+  bool get isNoShow => _normalizedStatus == 'no_show';
+  String get statusKey => _normalizedStatus;
   
   bool get isHighPriority => priority.toLowerCase() == 'high';
   bool get isUrgent => priority.toLowerCase() == 'urgent';
@@ -205,6 +211,17 @@ class VisitServiceModel extends Equatable {
   
   bool get hasRating => rating != null && rating! > 0;
   bool get hasFeedback => feedback != null && feedback!.isNotEmpty;
+  bool get hasCheckoutSummary {
+    if (!isCheckedOut) return false;
+
+    final hasTreatment = treatmentProvided?.trim().isNotEmpty == true;
+    final hasNotes = serviceNotes?.trim().isNotEmpty == true;
+    final hasMedication = medicationsAdministered?.trim().isNotEmpty == true;
+    final hasBilling = totalCost != null || paidAmount != null || paymentStatus != null;
+    final hasFollowUpPlan = followUpRequired || followUpNotes?.trim().isNotEmpty == true;
+
+    return hasTreatment || hasNotes || hasMedication || hasBilling || hasFollowUpPlan;
+  }
   
   // Get visit duration in minutes
   int? get scheduledDuration {
@@ -260,7 +277,7 @@ class VisitServiceModel extends Equatable {
   
   // Get status display with color coding
   String get statusDisplay {
-    switch (status.toLowerCase()) {
+    switch (_normalizedStatus) {
       case 'scheduled':
         return 'Scheduled';
       case 'in_progress':

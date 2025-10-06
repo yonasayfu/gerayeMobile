@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/dio_client.dart';
 import '../../../core/di/injection.dart';
@@ -39,13 +40,19 @@ class MyInvoicesPage extends ConsumerWidget {
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final inv = items[index];
-              final number = (inv['invoice_number'] ?? inv['id'] ?? '').toString();
+              final number = (inv['invoice_number'] ?? inv['id'] ?? '')
+                  .toString();
               final status = (inv['status'] ?? '').toString();
-              final total = inv['total']?.toString() ?? inv['amount']?.toString() ?? '';
+              final total =
+                  inv['total']?.toString() ?? inv['amount']?.toString() ?? '';
               return ListTile(
                 leading: const Icon(Icons.receipt_long),
                 title: Text(number.isEmpty ? 'Invoice' : 'Invoice $number'),
-                subtitle: Text([status, total].where((s) => s.isNotEmpty).join(' • ')),
+                subtitle: Text(
+                  [status, total].where((s) => s.isNotEmpty).join(' • '),
+                ),
+                trailing: const Icon(Icons.open_in_new_rounded),
+                onTap: () => _openInvoice(context, inv),
               );
             },
           );
@@ -53,5 +60,36 @@ class MyInvoicesPage extends ConsumerWidget {
       ),
     );
   }
-}
 
+  Future<void> _openInvoice(
+    BuildContext context,
+    Map<String, dynamic> invoice,
+  ) async {
+    final rawUrl =
+        invoice['download_url'] ??
+        invoice['pdf_url'] ??
+        invoice['url'] ??
+        invoice['link'];
+    if (rawUrl is! String || rawUrl.isEmpty) {
+      _showUnavailableMessage(context);
+      return;
+    }
+
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) {
+      _showUnavailableMessage(context);
+      return;
+    }
+
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched) {
+      _showUnavailableMessage(context);
+    }
+  }
+
+  void _showUnavailableMessage(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Invoice download link unavailable.')),
+    );
+  }
+}
