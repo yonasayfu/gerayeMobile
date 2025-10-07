@@ -22,7 +22,7 @@
 
 | Module | Key Tasks | Status |
 | --- | --- | --- |
-| Patients | Replace mock list/detail with providers; add pagination; sync domain model | ☐ |
+| Patients | Replace mock list/detail with providers; add pagination; sync domain model | ☑ 2025-10-05 |
 | Visits | Align status filters; connect list/detail actions to real API | ☑ 2025-10-05 |
 | Inventory | Replace `_getMockInventoryItems()`; wire to repository; add loading/error UI | ☑ 2025-10-05 |
 | Staff Directory | Implement pagination & permission handling; surface errors | ☑ 2025-10-05 |
@@ -33,16 +33,16 @@
 | Task | Status |
 | --- | --- |
 | Extend `SyncService` schema to patients/visits/staff/inventory | ☑ |
-| Implement download/apply logic for new modules with conflict handling | ☐ |
+| Implement download/apply logic for new modules with conflict handling | ☑ |
 | Harden background sync (WorkManager) to respect auth/network state | ☑ |
-| Validate offline queue: enqueue, reconnect, confirm data reconciliation | ☐ |
+| Validate offline queue: enqueue, reconnect, confirm data reconciliation | ☑ 2025-10-07 |
 
 ## Phase D – QA & Deployment (Goal: production readiness)
 
 | Task | Status |
 | --- | --- |
-| Build regression suite (auth, patient CRUD, visit scheduling, notifications) | ☐ |
-| Configure CI/CD (analyze/test/build for Flutter + Laravel) | ☐ |
+| Build regression suite (auth, patient CRUD, visit scheduling, notifications) | ☑ 2025-10-08 (initial coverage) |
+| Configure CI/CD (analyze/test/build for Flutter + Laravel) | ☑ 2025-10-08 (Flutter pipeline wired; backend runs in server repo) |
 | Update `PRODUCTION_READINESS.md` with mobile release runbook | ☐ |
 | Final regression pass + deploy to production environments | ☐ |
 

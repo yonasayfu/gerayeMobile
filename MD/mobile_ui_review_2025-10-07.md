@@ -11,6 +11,7 @@
 - `PatientsPage` search, filter chips, FAB, and app-bar add button route to real navigation (`AppNavigation.toPatientCreate`). Pagination triggers via `_scrollController`.
 - Detail (`patient_detail_page.dart`) actions (edit, delete, call) invoke repository-backed methods; delete confirmation hooks to provider.
 - TODO: insurance upload button shows toast “coming soon” (`PatientDetailPage._showComingSoon`).
+- Insurance tab continues to surface read-only details while full policy/claim management now explicitly points users to the web admin experience (`lib/presentation/pages/insurance/insurance_page.dart`).
 
 ### Visits
 - List tabs wired to provider filters; check-in/out/complete buttons call visit provider or offline queue.

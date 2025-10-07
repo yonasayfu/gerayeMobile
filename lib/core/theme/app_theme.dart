@@ -48,6 +48,69 @@ class AppTheme {
         selectedItemColor: Color(AppConstants.primaryColorValue),
         unselectedItemColor: Colors.grey,
       ),
+      // Add text theme for better consistency
+      textTheme: const TextTheme(
+        headlineLarge: TextStyle(
+          fontSize: 32,
+          fontWeight: FontWeight.bold,
+          color: Color(AppConstants.primaryColorValue),
+        ),
+        headlineMedium: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.bold,
+          color: Color(AppConstants.primaryColorValue),
+        ),
+        headlineSmall: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.bold,
+          color: Color(AppConstants.primaryColorValue),
+        ),
+        titleLarge: TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w600,
+          color: Color(AppConstants.primaryColorValue),
+        ),
+        titleMedium: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: Color(AppConstants.primaryColorValue),
+        ),
+        titleSmall: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: Color(AppConstants.primaryColorValue),
+        ),
+        bodyLarge: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.normal,
+          color: Colors.black87,
+        ),
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.normal,
+          color: Colors.black87,
+        ),
+        bodySmall: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.normal,
+          color: Colors.black54,
+        ),
+        labelLarge: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: Colors.black87,
+        ),
+        labelMedium: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: Colors.black87,
+        ),
+        labelSmall: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          color: Colors.black54,
+        ),
+      ),
     );
   }
 
@@ -96,6 +159,117 @@ class AppTheme {
         selectedItemColor: Color(AppConstants.primaryColorValue),
         unselectedItemColor: Colors.grey,
       ),
+      // Add text theme for dark mode with proper contrast
+      textTheme: const TextTheme(
+        headlineLarge: TextStyle(
+          fontSize: 32,
+          fontWeight: FontWeight.bold,
+          color: Color(AppConstants.primaryColorValue),
+        ),
+        headlineMedium: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.bold,
+          color: Color(AppConstants.primaryColorValue),
+        ),
+        headlineSmall: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.bold,
+          color: Color(AppConstants.primaryColorValue),
+        ),
+        titleLarge: TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w600,
+          color: Color(AppConstants.primaryColorValue),
+        ),
+        titleMedium: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: Color(AppConstants.primaryColorValue),
+        ),
+        titleSmall: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: Color(AppConstants.primaryColorValue),
+        ),
+        bodyLarge: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.normal,
+          color: Colors.white70,
+        ),
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.normal,
+          color: Colors.white70,
+        ),
+        bodySmall: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.normal,
+          color: Colors.white60,
+        ),
+        labelLarge: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: Colors.white70,
+        ),
+        labelMedium: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: Colors.white70,
+        ),
+        labelSmall: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          color: Colors.white60,
+        ),
+      ),
+      // Ensure card backgrounds are visible in dark mode
+      cardTheme: CardThemeData(
+        elevation: 2,
+        color: const Color(0xFF1E1E1E), // Dark card background
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+      // Ensure input fields are visible in dark mode
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF2D2D2D), // Dark input background
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: Colors.grey.shade700),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: Colors.grey.shade600),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: Color(AppConstants.primaryColorValue)),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        labelStyle: const TextStyle(color: Colors.white70),
+        hintStyle: const TextStyle(color: Colors.white60),
+      ),
+      // Ensure app bar is visible in dark mode
+      appBarTheme: const AppBarTheme(
+        centerTitle: true,
+        elevation: 0,
+        scrolledUnderElevation: 1,
+        backgroundColor: Color(0xFF121212), // Dark app bar
+        foregroundColor: Colors.white,
+        titleTextStyle: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
+      ),
+      // Ensure bottom navigation is visible in dark mode
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        type: BottomNavigationBarType.fixed,
+        selectedItemColor: const Color(AppConstants.primaryColorValue),
+        unselectedItemColor: Colors.grey.shade400,
+        backgroundColor: const Color(0xFF1E1E1E), // Dark background
+      ),
     );
   }
 
@@ -124,43 +298,69 @@ class AppTheme {
     end: Alignment.bottomRight,
   );
   
-  // Text styles
-  static const TextStyle headingStyle = TextStyle(
-    fontSize: 24,
-    fontWeight: FontWeight.bold,
-    color: primaryColor,
-  );
-  
-  static const TextStyle subheadingStyle = TextStyle(
-    fontSize: 18,
-    fontWeight: FontWeight.w600,
-    color: primaryColor,
-  );
-  
-  static const TextStyle bodyStyle = TextStyle(
-    fontSize: 16,
-    fontWeight: FontWeight.normal,
-  );
-  
-  static const TextStyle captionStyle = TextStyle(
-    fontSize: 14,
-    fontWeight: FontWeight.normal,
-    color: Colors.grey,
-  );
-  
-  // Card styles
+  // Add enhanced text styles with proper dark mode support
+  static TextStyle get headingStyle => const TextStyle(
+        fontSize: 24,
+        fontWeight: FontWeight.bold,
+        color: Color(AppConstants.primaryColorValue),
+      );
+
+  static TextStyle get subheadingStyle => const TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: Color(AppConstants.primaryColorValue),
+      );
+
+  static TextStyle get bodyStyle => TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.normal,
+        color: Colors.black87, // Will be overridden in dark mode
+      );
+
+  static TextStyle get captionStyle => TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.normal,
+        color: Colors.black54, // Will be overridden in dark mode
+      );
+
+  // Add dark mode specific text styles
+  static TextStyle get darkBodyStyle => const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.normal,
+        color: Colors.white70,
+      );
+
+  static TextStyle get darkCaptionStyle => const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.normal,
+        color: Colors.white60,
+      );
+
+  // Enhanced card decorations with dark mode support
   static BoxDecoration get cardDecoration => BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(12),
-    boxShadow: [
-      BoxShadow(
-        color: Colors.black.withAlpha((255 * 0.1).round()),
-        blurRadius: 8,
-        offset: const Offset(0, 2),
-      ),
-    ],
-  );
-  
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha((255 * 0.1).round()),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      );
+
+  static BoxDecoration get darkCardDecoration => BoxDecoration(
+        color: const Color(0xFF1E1E1E), // Dark card background
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha((255 * 0.3).round()),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      );
+
   static BoxDecoration get emergencyCardDecoration => BoxDecoration(
     color: Colors.white,
     borderRadius: BorderRadius.circular(12),

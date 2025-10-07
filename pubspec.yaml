@@ -55,6 +55,7 @@ dependencies:
   uuid: ^4.2.1
   equatable: ^2.0.5
   dartz: ^0.10.1
+  mime: ^1.0.5
 
   # Connectivity & Background Sync
   connectivity_plus: ^5.0.2

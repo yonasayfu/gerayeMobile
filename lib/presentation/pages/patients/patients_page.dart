@@ -7,9 +7,11 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/router/app_router.dart';
 import '../../../data/models/patient_model.dart';
 import '../../providers/patient_provider.dart';
-import '../../widgets/healthcare/patient_card.dart';
-import '../../widgets/common/loading_widget.dart';
+import '../../providers/persona_provider.dart';
 import '../../widgets/common/error_widget.dart';
+import '../../widgets/common/loading_widget.dart';
+import '../../widgets/common/role_restricted_banner.dart';
+import '../../widgets/healthcare/patient_card.dart';
 
 class PatientsPage extends ConsumerStatefulWidget {
   const PatientsPage({super.key});
@@ -60,7 +62,9 @@ class _PatientsPageState extends ConsumerState<PatientsPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final patientsState = ref.watch(patientListProvider);
-    
+    final persona = ref.watch(mobilePersonaProvider);
+    final canManagePatients = persona != MobilePersona.patient;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Patients'),
@@ -72,16 +76,29 @@ class _PatientsPageState extends ConsumerState<PatientsPage> {
             onPressed: _showFilterDialog,
           ),
           IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: () => AppNavigation.toPatientCreate(context),
+            icon: Icon(canManagePatients ? Icons.add : Icons.lock_outline),
+            tooltip: canManagePatients
+                ? 'Add patient'
+                : 'Requires staff permissions',
+            onPressed: canManagePatients
+                ? () => AppNavigation.toPatientCreate(context)
+                : () => _showRestrictedMessage(
+                      context,
+                      'Your role has read-only access. Contact an administrator to add new patients.',
+                    ),
           ),
         ],
       ),
       body: Column(
         children: [
+          if (!canManagePatients)
+            const RoleRestrictedBanner(
+              message:
+                  'Patient accounts can review records but cannot register or edit other patients. Reach out to your care coordinator for changes.',
+            ),
           // Search and filters
           _buildSearchAndFilters(context),
-          
+
           // Patients list
           Expanded(
             child: _buildPatientsList(context, patientsState),
@@ -89,8 +106,21 @@ class _PatientsPageState extends ConsumerState<PatientsPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => AppNavigation.toPatientCreate(context),
-        child: const Icon(Icons.person_add),
+        onPressed: canManagePatients
+            ? () => AppNavigation.toPatientCreate(context)
+            : () => _showRestrictedMessage(
+                  context,
+                  'You need staff permissions to create patients.',
+                ),
+        backgroundColor: canManagePatients
+            ? theme.colorScheme.primary
+            : theme.colorScheme.surfaceVariant,
+        foregroundColor: canManagePatients
+            ? theme.colorScheme.onPrimary
+            : theme.colorScheme.onSurfaceVariant,
+        child: Icon(
+          canManagePatients ? Icons.person_add : Icons.lock_outline,
+        ),
       ),
     );
   }
@@ -366,5 +396,16 @@ class _PatientsPageState extends ConsumerState<PatientsPage> {
   void _messagePatient(PatientModel patient) {
     // Navigate to chat with patient
     // AppNavigation.toChat(context, patient.id.toString(), userName: patient.fullName);
+  }
+
+  void _showRestrictedMessage(BuildContext context, String message) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 }

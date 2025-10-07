@@ -715,8 +715,7 @@ class HealthcareRepositoryImpl implements HealthcareRepository {
       }
     }
 
-    final queued = await _queueInventoryRequest(request);
-    return Right(queued);
+    return Left(NetworkFailure('No internet connection'));
   }
 
   @override

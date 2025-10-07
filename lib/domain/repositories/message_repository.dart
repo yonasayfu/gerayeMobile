@@ -17,4 +17,6 @@ abstract class MessageRepository {
   Future<Either<Failure, void>> markConversationAsRead(int conversationId);
   
   Future<Either<Failure, String>> uploadAttachment(String filePath);
+  Future<Either<Failure, void>> sendTypingStatus(int conversationId, bool isTyping);
+  Future<Either<Failure, bool>> fetchTypingStatus(int conversationId);
 }

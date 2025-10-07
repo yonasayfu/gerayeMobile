@@ -12,6 +12,7 @@ import '../../../data/models/visit_service_model.dart';
 import '../../../data/repositories/healthcare_repository.dart';
 import '../../providers/persona_provider.dart';
 import '../../providers/visit_provider.dart';
+import '../../widgets/common/role_restricted_banner.dart';
 import '../../widgets/healthcare/visit_card.dart';
 
 class VisitsPage extends ConsumerStatefulWidget {
@@ -115,7 +116,7 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
           return _buildEmptyState(tab);
         }
 
-        return RefreshIndicator(
+        final listView = RefreshIndicator(
           onRefresh: () async => ref.refresh(visitListProvider(tab).future),
           child: ListView.builder(
             controller: _scrollController,
@@ -145,6 +146,20 @@ class _VisitsPageState extends ConsumerState<VisitsPage>
             },
           ),
         );
+
+        if (persona == MobilePersona.patient) {
+          return Column(
+            children: [
+              const RoleRestrictedBanner(
+                message:
+                    'Visit check-in, completion, and cancellation actions are available to care staff only. You can review your scheduled visits here.',
+              ),
+              Expanded(child: listView),
+            ],
+          );
+        }
+
+        return listView;
       },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stack) => _buildErrorState(tab, error),

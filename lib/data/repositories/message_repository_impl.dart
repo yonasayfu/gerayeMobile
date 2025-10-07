@@ -204,6 +204,13 @@ class MessageRepositoryImpl implements MessageRepository {
       );
       final isOnline = _connectivityService.isConnected;
 
+      final hasAttachments = attachmentPaths != null && attachmentPaths.isNotEmpty;
+      if (!isOnline && hasAttachments) {
+        return Left(
+          NetworkFailure(message: AppConstants.networkErrorMessage),
+        );
+      }
+
       if (isOnline) {
         try {
           final message = await _remoteDataSource.sendMessage(request);
@@ -222,6 +229,10 @@ class MessageRepositoryImpl implements MessageRepository {
     } on ValidationException catch (e) {
       return Left(ValidationFailure(message: e.message, code: e.code, errors: e.errors));
     } on NetworkException catch (e) {
+      final hasAttachments = attachmentPaths != null && attachmentPaths.isNotEmpty;
+      if (hasAttachments) {
+        return Left(NetworkFailure(message: e.message, code: e.code));
+      }
       final pending = await _queueOfflineMessage(
         request: SendMessageRequest(
           conversationId: conversationId,
@@ -378,6 +389,47 @@ class MessageRepositoryImpl implements MessageRepository {
     try {
       final url = await _remoteDataSource.uploadAttachment(filePath);
       return Right(url);
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(message: e.message, code: e.code));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(message: e.message, code: e.code));
+    } on AuthException catch (e) {
+      return Left(AuthFailure(message: e.message, code: e.code));
+    } catch (e) {
+      return Left(UnknownFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> sendTypingStatus(
+    int conversationId,
+    bool isTyping,
+  ) async {
+    try {
+      if (!_connectivityService.isConnected) {
+        return const Right(null);
+      }
+      await _remoteDataSource.sendTypingStatus(conversationId, isTyping);
+      return const Right(null);
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(message: e.message, code: e.code));
+    } on ServerException catch (e) {
+      return Left(ServerFailure(message: e.message, code: e.code));
+    } on AuthException catch (e) {
+      return Left(AuthFailure(message: e.message, code: e.code));
+    } catch (e) {
+      return Left(UnknownFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, bool>> fetchTypingStatus(int conversationId) async {
+    try {
+      if (!_connectivityService.isConnected) {
+        return const Right(false);
+      }
+      final status = await _remoteDataSource.fetchTypingStatus(conversationId);
+      return Right(status);
     } on NetworkException catch (e) {
       return Left(NetworkFailure(message: e.message, code: e.code));
     } on ServerException catch (e) {

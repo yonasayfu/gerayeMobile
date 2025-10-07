@@ -1,0 +1,71 @@
+name: Mobile CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - '**'
+
+jobs:
+  flutter:
+    name: Flutter Analyze · Test · Build
+    runs-on: ubuntu-latest
+
+    env:
+      FLUTTER_VERSION: 3.24.2
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java (Android build requirements)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+
+      - name: Cache pub packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+          key: ${{ runner.os }}-pub-${{ hashFiles('pubspec.lock') }}
+          restore-keys: ${{ runner.os }}-pub-
+
+      - name: Fetch dependencies
+        run: flutter pub get
+
+      - name: Flutter analyze (non-blocking until legacy warnings are resolved)
+        run: flutter analyze
+        continue-on-error: true
+
+      - name: Flutter test
+        run: flutter test
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Upload debug APK artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+
+  backend-placeholder:
+    name: Backend Pipeline Placeholder
+    runs-on: ubuntu-latest
+    steps:
+      - name: Document backend pipeline hand-off
+        run: |
+          echo "Backend (Laravel) CI/CD runs in the server repository."
+          echo "See MD/PRODUCTION_READINESS.md for deployment commands."

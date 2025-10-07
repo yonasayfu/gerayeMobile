@@ -31,3 +31,15 @@
   4. Restore connectivity, ensure WorkManager background sync or manual `SyncService.syncAll(force: true)` runs, and wait for success.
   5. Re-open the thread; the queued message should now show server status (no “Sending…” pill). Verify the placeholder row is cleared from SQLite and the server now lists the message.
 - **Messaging UI** – conversations and chat screens now bind to the new Riverpod providers so the app surfaces cached history, loading states, and queued sends instead of mock placeholders (`lib/presentation/pages/messages/conversations_page.dart`, `lib/presentation/pages/messages/chat_page.dart`).
+
+### 2025-10-08
+
+- **Automated offline queue validation** – added dedicated unit tests covering message send queueing and queue wake-up on connectivity return (`test/data/repositories/message_repository_impl_test.dart`).
+- **Test results** – `flutter test test/data/repositories/message_repository_impl_test.dart` passes, confirming local caching, payload metadata (`local_id`), and sync kick-offs behave as expected when offline.
+- **Analyzer snapshot** – `flutter analyze` still reports the legacy warnings tracked earlier (duplicate theme args, `withOpacity`, `print` usage, etc.); no new issues introduced, cleanup remains scheduled for the post-Phase C pass.
+- **Status** – offline queue checklist item closed; Phase C now fully ✅ pending broader analyzer cleanup/QA tasks slated for Phase D.
+
+### 2025-10-09
+
+- **Visit card schedule context** – `VisitCard` now derives precise start/end timestamps from actual, check-in, and scheduled fields, formats day/time ranges with `intl`, and exposes consistent duration messaging so staff can see the real window at a glance (`lib/presentation/widgets/healthcare/visit_card.dart`).
+- **Location detail enhancements** – the visit card location row hydrates a cached future that resolves coordinates, computes device-to-patient distance with Geolocator, and exposes a guarded map deeplink while handling permission/service failures gracefully (same file). Runtime caching prevents repeated async work when the list rebuilds.

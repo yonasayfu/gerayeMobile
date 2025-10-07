@@ -29,6 +29,8 @@ abstract class MessageRemoteDataSource {
   Future<void> markConversationAsRead(int conversationId);
 
   Future<String> uploadAttachment(String filePath);
+  Future<void> sendTypingStatus(int conversationId, bool isTyping);
+  Future<bool> fetchTypingStatus(int conversationId);
 }
 
 @LazySingleton(as: MessageRemoteDataSource)
@@ -219,25 +221,78 @@ class MessageRemoteDataSourceImpl implements MessageRemoteDataSource {
   @override
   Future<String> uploadAttachment(String filePath) async {
     try {
-      // TODO: Implement file upload using FormData
-      // This is a placeholder implementation
+      final fileName = filePath.split('/').last;
+      final formData = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          filePath,
+          filename: fileName,
+        ),
+      });
+
       final response = await _dioClient.post(
-        '${ApiEndpoints.messages}/upload',
-        data: {'file_path': filePath},
+        ApiEndpoints.uploadFile,
+        data: formData,
+        options: Options(contentType: 'multipart/form-data'),
       );
+
       final body = _parseBody(
         response,
         errorMessage: 'Failed to upload attachment',
       );
       final data = _extractData(body);
-      final url = data['url'];
-      if (url is String) {
+
+      final url = data['url'] ?? data['file_url'] ?? data['path'];
+      if (url is String && url.isNotEmpty) {
         return url;
       }
+
       throw ServerException(
-        message: 'Upload response missing URL',
+        message: 'Upload response missing file URL',
         code: response.statusCode,
       );
+    } catch (e) {
+      if (e is AppException) rethrow;
+      throw ServerException(message: e.toString());
+    }
+  }
+
+  @override
+  Future<void> sendTypingStatus(int conversationId, bool isTyping) async {
+    try {
+      await _dioClient.post(
+        ApiEndpoints.typing,
+        data: {
+          'conversation_id': conversationId,
+          'is_typing': isTyping,
+        },
+      );
+    } catch (e) {
+      if (e is AppException) rethrow;
+      throw ServerException(message: e.toString());
+    }
+  }
+
+  @override
+  Future<bool> fetchTypingStatus(int conversationId) async {
+    try {
+      final endpoint = ApiEndpoints.typingStatus.replaceAll(
+        '{user}',
+        conversationId.toString(),
+      );
+      final response = await _dioClient.get(endpoint);
+      final body = _parseBody(
+        response,
+        errorMessage: 'Failed to fetch typing status',
+      );
+      final data = _extractData(body);
+      final value = data['is_typing'] ?? body['is_typing'];
+      if (value is bool) {
+        return value;
+      }
+      if (value is String) {
+        return value.toLowerCase() == 'true';
+      }
+      return false;
     } catch (e) {
       if (e is AppException) rethrow;
       throw ServerException(message: e.toString());
