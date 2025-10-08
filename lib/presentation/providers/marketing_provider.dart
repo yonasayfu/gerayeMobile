@@ -74,7 +74,6 @@ class MarketingCampaignListNotifier
   final HealthcareRepository _repository;
   bool _isFetching = false;
   bool _cacheHydrated = false;
-  bool _cacheHydrated = false;
 
   Future<void> load({bool refresh = false}) async {
     if (_isFetching && !refresh) {
@@ -349,6 +348,7 @@ class MarketingLeadListNotifier extends StateNotifier<MarketingLeadListState> {
 
   final HealthcareRepository _repository;
   bool _isFetching = false;
+  bool _cacheHydrated = false;
 
   Future<void> load({bool refresh = false}) async {
     if (_isFetching && !refresh) {

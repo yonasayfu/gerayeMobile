@@ -170,6 +170,39 @@ CREATE TABLE role_has_permissions (
 );
 ```
 
+---
+
+## Schema Updates (as of 2025-10-07)
+
+This section summarizes important deltas applied via migrations since the last August 2025 snapshot. See `database/migrations/` for exact definitions.
+
+- **Invoices: Multi-Visit Architecture**
+  - Added `invoice_items` table linking invoices to multiple `visit_services` with quantities and computed totals (`2025_07_17_000008_create_invoice_items_table.php`, `2025_09_19_114013_add_quantity_to_invoice_items_table.php`).
+  - Updated `invoices` to include `insurance_company_id` and removed legacy `service_id` (`2025_07_31_225542_add_insurance_company_id_to_invoices_table.php`, `2025_09_18_235339_remove_service_id_from_invoices_table.php`, `2025_08_15_090005_update_invoices_table_for_multi_visit.php`).
+
+- **Messaging System Enhancements**
+  - Core: `messages` enriched with reply threading, deleted-for columns, pin flag, attachments metadata, and performance indexes (`2025_08_31_120000_add_reply_to_id_to_messages_table.php`, `2025_09_20_000001_add_deleted_for_columns_to_messages_table.php`, `2025_10_04_000000_add_is_pinned_to_messages_tables.php`, `2025_07_15_180540_add_attachment_columns_to_messages_table.php`, `2024_01_22_000000_add_performance_indexes.php`).
+  - Group chat: `groups`, `group_members`, `group_messages`, `message_reactions` (`2025_08_31_121000_create_groups_tables.php`, `2025_09_20_132727_create_message_reactions_table.php`, `2025_08_31_121100_create_reactions_table.php`).
+
+- **Analytics & Reporting Views**
+  - Created DB views for `service_volume_view`, `revenue_ar_view`, `marketing_roi_view` to power the Reports hub (`2025_08_24_120801_create_service_volume_view.php`, `...802_create_revenue_ar_view.php`, `...803_create_marketing_roi_view.php`).
+
+- **Personal Productivity Modules**
+  - `personal_tasks`, recurrence and my-day fields; daily tracking tables; task comments; mirrored daily tracking on `task_delegations` (`2025_09_09_000100_create_personal_tasks_table.php`, `...000200_add_myday_and_recurrence_to_personal_tasks.php`, `2025_09_10_135547_add_daily_tracking_to_personal_tasks_table.php`, `2025_09_10_140018_add_daily_tracking_to_task_delegations_table.php`, `2025_09_10_214110_create_task_comments_table.php`).
+
+- **Partner & Referral Ecosystem**
+  - Added business networking suite: partners, partner_agreements, referrals, partner_commissions, partner_engagements (`2025_08_19_232807_create_business_and_ngo_networking_tables.php`).
+  - `referral_documents` with file metadata and indexing (`2025_08_20_113311_create_referral_documents_table.php`, `2025_08_20_134200_add_file_metadata_to_referral_documents_table.php`, `2025_08_20_133500_add_indexes_to_referral_documents_table.php`).
+  - `shared_invoices` and share tracking (`2025_08_20_113319_create_shared_invoices_table.php`, `2025_09_13_000002_add_share_token_to_shared_invoices_table.php`, `2025_09_13_000003_add_share_tracking_and_pin_to_shared_invoices_table.php`).
+
+- **Patients & Visit Services (Mobile Parity Fields)**
+  - Additional mobile fields for patients and visit services to support offline/mobile flows (`2025_10_06_000500_add_mobile_fields_to_patients_table.php`, `2025_10_06_000600_add_mobile_fields_to_visit_services_table.php`).
+
+- **Indexes and FK Adjustments**
+  - Multiple performance and FK behavior updates across inventory, marketing, and staff modules (e.g., `2025_08_12_214953_add_indexes_to_staff_availabilities_table.php`, `2025_08_12_215746_add_indexes_to_staff_payouts_table.php`, `2025_08_14_*` inventory FKs, `2025_08_16_*` marketing task adjustments).
+
+For a concise ERD, refer to `ERD-PHASE-1.md`. For production tuning notes, see `PRODUCTION_READINESS.md` and the performance index migrations under `2024_01_22_000000_add_performance_indexes.php` and `2025_08_23_133156_add_critical_performance_indexes_2025.php`.
+
 ## Application Modules (Checklist)
 
 ### 1. [✓] Patient Management

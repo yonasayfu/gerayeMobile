@@ -14,9 +14,12 @@ class BackgroundSyncService {
   static const String _syncTaskName = 'background_sync_task';
   static const String _periodicSyncTaskName = 'periodic_sync_task';
   static const String _immediateSyncUniqueName = 'immediate_sync';
+  static const String _backoffSyncUniqueName = 'sync_backoff';
   static const String _backoffKey = 'sync_backoff_attempts';
   static const int _baseBackoffMinutes = 5;
   static const int _maxBackoffMinutes = 120;
+  static const int _legacyBackoffCleanupSweep = 32;
+  static const String _cleanupFlagKey = 'workmanager_cleanup_v1';
 
   final SyncService _syncService;
   final Connectivity _connectivity;
@@ -40,6 +43,11 @@ class BackgroundSyncService {
       callbackDispatcher,
       isInDebugMode: false, // Set to true for debugging
     );
+
+    await _performLegacyCleanup();
+
+    // Ensure stale backoff jobs from older releases are cleaned up
+    await resetBackoff();
 
     _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
       _onConnectivityChanged,
@@ -66,11 +74,11 @@ class BackgroundSyncService {
       return;
     }
 
-    await _resetBackoffAttempts();
+    await resetBackoff();
     await Workmanager().registerOneOffTask(
       _immediateSyncUniqueName,
       _syncTaskName,
-      existingWorkPolicy: ExistingWorkPolicy.replace,
+      existingWorkPolicy: ExistingWorkPolicy.keep,
       constraints: Constraints(
         networkType: NetworkType.connected,
         requiresBatteryNotLow: false,
@@ -125,7 +133,7 @@ class BackgroundSyncService {
     final delayMinutes = _calculateBackoffMinutes(attempts);
 
     await Workmanager().registerOneOffTask(
-      'backoff_sync_$attempts',
+      _backoffSyncUniqueName,
       _syncTaskName,
       existingWorkPolicy: ExistingWorkPolicy.replace,
       initialDelay: Duration(minutes: delayMinutes),
@@ -141,7 +149,23 @@ class BackgroundSyncService {
     }
   }
 
-  Future<void> resetBackoff() => _resetBackoffAttempts();
+  Future<void> resetBackoff() async {
+    final attempts = _localStorage.getInt(_backoffKey) ?? 0;
+    await _resetBackoffAttempts();
+    await Workmanager().cancelByUniqueName(_backoffSyncUniqueName);
+    final cleanupLimit = attempts > 0 ? attempts : _legacyBackoffCleanupSweep;
+    for (var i = 1; i <= cleanupLimit; i++) {
+      await Workmanager().cancelByUniqueName('backoff_sync_$i');
+    }
+  }
+
+  Future<void> _performLegacyCleanup() async {
+    final alreadyRan = _localStorage.getBool(_cleanupFlagKey) ?? false;
+    if (alreadyRan) return;
+
+    await Workmanager().cancelAll();
+    await _localStorage.setBool(_cleanupFlagKey, true);
+  }
 
   Future<int> _incrementBackoffAttempts() async {
     final current = _localStorage.getInt(_backoffKey) ?? 0;
@@ -199,16 +223,22 @@ void callbackDispatcher() {
           if (result.success) {
             await backgroundService.resetBackoff();
             return true;
-          } else {
-            await backgroundService.scheduleBackoffRetry();
-            return false;
           }
+
+          await backgroundService.scheduleBackoffRetry();
+          return true;
         default:
-          return false;
+          return true;
       }
     } catch (e) {
       print('Background sync error: $e');
-      return false;
+      try {
+        final backgroundService = getIt<BackgroundSyncService>();
+        await backgroundService.scheduleBackoffRetry();
+      } catch (_) {
+        // ignore secondary errors
+      }
+      return true;
     }
   });
 }
@@ -261,14 +291,11 @@ class OfflineQueueManager {
     this._connectivityService,
     this._backgroundSyncService,
   ) {
-    _connectivityService.connectionStatusStream.listen(_onConnectivityChanged);
-  }
-
-  void _onConnectivityChanged(bool isConnected) {
-    if (isConnected) {
-      // Device came online, process offline queue
-      _processOfflineQueue();
-    }
+    _connectivityService.connectionStatusStream.listen((isConnected) {
+      if (isConnected) {
+        _processOfflineQueue();
+      }
+    });
   }
 
   Future<void> _processOfflineQueue() async {

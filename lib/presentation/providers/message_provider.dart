@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../../core/constants/app_constants.dart';
 import '../../core/di/injection.dart';
-import '../../core/error/failures.dart';
+import '../../core/errors/failures.dart';
 import '../../domain/entities/message.dart';
 import '../../domain/repositories/message_repository.dart';
 
@@ -134,6 +134,34 @@ class ConversationListNotifier extends StateNotifier<ConversationListState> {
     );
 
     _isFetching = false;
+  }
+
+  Future<Conversation?> createConversation(
+    List<int> participantIds, {
+    String? title,
+  }) async {
+    final result = await _repository.createConversation(
+      participantIds,
+      title: title,
+    );
+
+    return result.fold(
+      (failure) {
+        state = state.copyWith(error: failure.message);
+        return null;
+      },
+      (conversation) {
+        final updated = _mergeConversations(
+          state.conversations,
+          [conversation],
+        );
+        state = state.copyWith(
+          conversations: updated,
+          clearError: true,
+        );
+        return conversation;
+      },
+    );
   }
 
   Future<void> refresh() => load(refresh: true);
@@ -344,34 +372,6 @@ class MessageThreadNotifier extends StateNotifier<MessageThreadState> {
     );
 
     _isFetching = false;
-  }
-
-  Future<Conversation?> createConversation(
-    List<int> participantIds, {
-    String? title,
-  }) async {
-    final result = await _repository.createConversation(
-      participantIds,
-      title: title,
-    );
-
-    return result.fold(
-      (failure) {
-        state = state.copyWith(error: failure.message);
-        return null;
-      },
-      (conversation) {
-        final updated = _mergeConversations(
-          state.conversations,
-          [conversation],
-        );
-        state = state.copyWith(
-          conversations: updated,
-          clearError: true,
-        );
-        return conversation;
-      },
-    );
   }
 
   Future<void> refresh() => load(refresh: true);

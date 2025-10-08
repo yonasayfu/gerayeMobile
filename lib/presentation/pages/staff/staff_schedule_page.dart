@@ -522,3 +522,10 @@ class _StaffSchedulePageState extends ConsumerState<StaffSchedulePage> {
     return _eventsByDay[key] ?? const [];
   }
 
+  void _showSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+}

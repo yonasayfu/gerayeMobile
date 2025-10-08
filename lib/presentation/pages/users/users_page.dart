@@ -260,7 +260,11 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         // TODO: Navigate to edit user page
         break;
       case 'message':
-        AppNavigation.toChat(context, user.id.toString(), userName: user.name);
+        AppNavigation.toChat(
+          context,
+          user.id.toString(),
+          conversationName: user.name,
+        );
         break;
       case 'delete':
         _showDeleteConfirmation(user);

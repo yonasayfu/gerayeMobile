@@ -326,7 +326,11 @@ class _StaffPageState extends ConsumerState<StaffPage> {
       );
       return;
     }
-    AppNavigation.toMessageThread(context, staff.userId!);
+    AppNavigation.toChat(
+      context,
+      staff.userId!.toString(),
+      conversationName: staff.user?.name ?? staff.displayName,
+    );
   }
 
   void _viewSchedule(StaffModel staff) {

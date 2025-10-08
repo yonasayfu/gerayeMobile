@@ -242,7 +242,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   }
 
   Widget _buildMessagesList({
-    required user,
+    required User? currentUser,
     required MessageThreadState state,
     required MessageThreadNotifier notifier,
   }) {
@@ -279,7 +279,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           }
 
           final message = messages[index];
-          final isMe = user?.id != null && message.senderId == user!.id;
+          final isMe =
+              currentUser?.id != null && message.senderId == currentUser!.id;
           return _buildMessageBubble(message, isMe);
         },
       ),
@@ -716,7 +717,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   }
 
   void _showAttachmentOptions() {
-  void _showAttachmentOptions() {
     showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
@@ -804,9 +804,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       _showSnackBar('No email app available');
     }
   }
-}
-
-
+  
   Widget _buildComposerContextBar(
     MessageThreadState state,
     ThemeData theme,
@@ -1009,6 +1007,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         .read(messageThreadProvider(_conversationId).notifier)
         .deleteMessage(message);
   }
+}
 
 class _AttachmentTile extends StatelessWidget {
   const _AttachmentTile({

@@ -65,7 +65,7 @@ class SyncService {
   // Main sync method
   Future<SyncResult> syncAll({bool force = false}) async {
     if (await isSyncInProgress && !force) {
-      return SyncResult(success: false, message: 'Sync already in progress');
+      return SyncResult(success: true, message: 'Sync already in progress');
     }
 
     if (!await isOnline) {
@@ -486,92 +486,46 @@ class SyncService {
   }
 
   Future<void> _applyServerChanges(Map<String, dynamic> changes) async {
-    await _databaseService.transaction((txn) async {
-      // Apply user changes
-      if (changes['users'] != null) {
-        for (final user in changes['users']) {
-          await _applyUserChange(txn, user);
-        }
-      }
-
-      // Apply conversation changes
-      if (changes['conversations'] != null) {
-        for (final conversation in changes['conversations']) {
-          await _applyConversationChange(txn, conversation);
-        }
-      }
-
-      // Apply message changes
-      if (changes['messages'] != null) {
-        for (final message in changes['messages']) {
-          await _applyMessageChange(txn, message);
-        }
-      }
-
-      // Cache clinical datasets for offline access
-      if (changes['patients'] != null) {
-        await _localStorage.cachePatients(jsonEncode(changes['patients']));
-        for (final patient in _asList(changes['patients'])) {
-          await _upsertJsonCache(txn, 'patients_cache', patient);
-        }
-      }
-
-      if (changes['staff'] != null) {
-        await _localStorage.cacheStaff(jsonEncode(changes['staff']));
-        for (final staff in _asList(changes['staff'])) {
-          await _upsertJsonCache(txn, 'staff_cache', staff);
-        }
-      }
-
-      if (changes['visit_services'] != null) {
-        await _localStorage.cacheVisits(jsonEncode(changes['visit_services']));
-        for (final visit in _asList(changes['visit_services'])) {
-          await _upsertJsonCache(txn, 'visit_services_cache', visit);
-        }
-      }
-
-      if (changes['inventory_items'] != null) {
-        await _localStorage.cacheInventoryItems(
-          jsonEncode(changes['inventory_items']),
-        );
-        for (final item in _asList(changes['inventory_items'])) {
-          await _upsertJsonCache(txn, 'inventory_items_cache', item);
-        }
-      }
-
-      if (changes['inventory_requests'] != null) {
-        await _localStorage.cacheInventoryRequests(
-          jsonEncode(changes['inventory_requests']),
-        );
-        for (final request in _asList(changes['inventory_requests'])) {
-          await _upsertJsonCache(txn, 'inventory_requests_cache', request);
-        }
-      }
-
-      if (changes['marketing_campaigns'] != null) {
-        await _localStorage.cacheMarketingCampaigns(
-          jsonEncode(changes['marketing_campaigns']),
-        );
-        for (final campaign in _asList(changes['marketing_campaigns'])) {
-          await _upsertJsonCache(txn, 'marketing_campaigns_cache', campaign);
-        }
-      }
-
-      if (changes['marketing_leads'] != null) {
-        await _localStorage.cacheMarketingLeads(
-          jsonEncode(changes['marketing_leads']),
-        );
-        for (final lead in _asList(changes['marketing_leads'])) {
-          await _upsertJsonCache(txn, 'marketing_leads_cache', lead);
-        }
-      }
-
-      if (changes['notifications'] != null) {
-        await _localStorage.cacheNotifications(
-          jsonEncode(changes['notifications']),
-        );
-      }
+    await _processInBatches(changes['users'], (txn, user) async {
+      await _applyUserChange(txn, user);
     });
+
+    await _processInBatches(changes['conversations'], (txn, conversation) async {
+      await _applyConversationChange(txn, conversation);
+    });
+
+    await _processInBatches(changes['messages'], (txn, message) async {
+      await _applyMessageChange(txn, message);
+    });
+
+    await _processInBatches(changes['patients'], (txn, patient) async {
+      await _upsertJsonCache(txn, 'patients_cache', patient);
+    });
+
+
+    await _processInBatches(changes['staff'], (txn, staff) async {
+      await _upsertJsonCache(txn, 'staff_cache', staff);
+    });
+
+  }
+
+  Future<void> _processInBatches(
+    dynamic items,
+    Future<void> Function(Transaction txn, dynamic item) processItem, {
+    int batchSize = 50,
+  }) async {
+    if (items == null || items is! List || items.isEmpty) {
+      return;
+    }
+
+    for (var i = 0; i < items.length; i += batchSize) {
+      final batch = items.sublist(i, i + batchSize > items.length ? items.length : i + batchSize);
+      await _databaseService.transaction((txn) async {
+        for (final item in batch) {
+          await processItem(txn, item);
+        }
+      });
+    }
   }
 
   Future<void> _applyUserChange(

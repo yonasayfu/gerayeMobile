@@ -14,9 +14,12 @@ class AppTheme {
         centerTitle: true,
         elevation: 0,
         scrolledUnderElevation: 1,
+        backgroundColor: Color(0xFF121212),
+        foregroundColor: Colors.white,
       ),
       cardTheme: CardThemeData(
         elevation: 2,
+        color: const Color(0xFF1E1E1E),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
@@ -38,15 +41,29 @@ class AppTheme {
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF2D2D2D),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: Colors.grey.shade700),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: Colors.grey.shade600),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: Color(AppConstants.primaryColorValue)),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        labelStyle: const TextStyle(color: Colors.white70),
+        hintStyle: const TextStyle(color: Colors.white60),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
         type: BottomNavigationBarType.fixed,
-        selectedItemColor: Color(AppConstants.primaryColorValue),
-        unselectedItemColor: Colors.grey,
+        selectedItemColor: const Color(AppConstants.primaryColorValue),
+        unselectedItemColor: Colors.grey.shade400,
+        backgroundColor: const Color(0xFF1E1E1E),
       ),
       // Add text theme for better consistency
       textTheme: const TextTheme(
@@ -221,54 +238,6 @@ class AppTheme {
           fontWeight: FontWeight.w500,
           color: Colors.white60,
         ),
-      ),
-      // Ensure card backgrounds are visible in dark mode
-      cardTheme: CardThemeData(
-        elevation: 2,
-        color: const Color(0xFF1E1E1E), // Dark card background
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-      ),
-      // Ensure input fields are visible in dark mode
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFF2D2D2D), // Dark input background
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: Colors.grey.shade700),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: Colors.grey.shade600),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(AppConstants.primaryColorValue)),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        labelStyle: const TextStyle(color: Colors.white70),
-        hintStyle: const TextStyle(color: Colors.white60),
-      ),
-      // Ensure app bar is visible in dark mode
-      appBarTheme: const AppBarTheme(
-        centerTitle: true,
-        elevation: 0,
-        scrolledUnderElevation: 1,
-        backgroundColor: Color(0xFF121212), // Dark app bar
-        foregroundColor: Colors.white,
-        titleTextStyle: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          color: Colors.white,
-        ),
-      ),
-      // Ensure bottom navigation is visible in dark mode
-      bottomNavigationBarTheme: BottomNavigationBarThemeData(
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: const Color(AppConstants.primaryColorValue),
-        unselectedItemColor: Colors.grey.shade400,
-        backgroundColor: const Color(0xFF1E1E1E), // Dark background
       ),
     );
   }

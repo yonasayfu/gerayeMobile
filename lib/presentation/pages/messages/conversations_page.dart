@@ -143,7 +143,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
   Widget _buildConversationsList({
     required ConversationListState state,
     required ConversationListNotifier notifier,
-    required user,
+    required User? currentUser,
   }) {
     if (state.isInitialLoading) {
       return const AppLoading();
@@ -204,14 +204,15 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
           }
 
           final conversation = conversations[index];
-          return _buildConversationTile(conversation, user);
+          return _buildConversationTile(conversation, currentUser);
         },
       ),
     );
   }
 
-  Widget _buildConversationTile(Conversation conversation, user) {
-    final otherParticipant = conversation.getOtherParticipant(user?.id ?? 0);
+  Widget _buildConversationTile(Conversation conversation, User? currentUser) {
+    final otherParticipant =
+        conversation.getOtherParticipant(currentUser?.id ?? 0);
     final theme = Theme.of(context);
     final presenceText = _formatPresence(
       conversation.lastActivityAt ?? conversation.updatedAt,

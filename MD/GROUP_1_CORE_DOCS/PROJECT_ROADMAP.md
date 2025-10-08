@@ -212,3 +212,50 @@ Link to details: see ISSUE_TRACKER.md for per-module tasks and priorities.
 - ✅ **Security Hardened** - Role-based access and data protection
 
 **🎆 This healthcare platform is now ready for production use and rivals commercial solutions in the market!**
+
+---
+
+## 5. Updates (2025-10-07)
+
+- **DRY Validation Architecture**: Unified `BaseResourceRequest` + resource-specific rules across 40+ resources. Reduced ~80% validation duplication. See `DRY_VALIDATION_ARCHITECTURE.md`.
+- **Centralized Export/Print System**: All controllers migrated to `ExportableTrait` with config-driven exports. Frontend templates consolidated to `universal-report.blade.php` and `universal-single-record.blade.php`. 1000+ lines removed, 47 legacy templates archived.
+- **Invoices: Multi-Visit Design**: Invoices now aggregate multiple `visit_services` via `invoice_items` with quantity and computed totals. `invoices.insurance_company_id` added; `service_id` removed.
+- **Messaging Enhancements**: Group chat tables, reactions, deleted-for columns, pin/unpin, attachments meta, and performance indexes.
+- **Reports**: Database materialized views for Service Volume, Revenue & AR, Marketing ROI. Reports hub wired in `routes/web.php`.
+- **Mobile/Web Integration**: Shared API contract, Sanctum auth, offline sync patterns, and role-based mobile personas documented. See `WEB_MOBILE_INTEGRATION_GUIDE.md` and `mobile_project_handbook.md`.
+- **Sidebar Information Architecture**: `resources/js/components/AppSidebar.vue` groups finalized (Patient Management, Medical Records, Admin Tools, Inventory, Marketing, Financial, Reports, Events, Insurance, Partnerships, Communication, System).
+
+---
+
+## 6. Near-Term Release Plan (Next 2 Weeks)
+
+- **[web] Finalize UI Consistency sweep**
+  - Apply remaining per-page selector, export/print, delete button, and search wrapper fixes. Reference `CHANGES_READY_TO_APPLY.md`.
+- **[web] Invoices module polish**
+  - Add export/print routes/config for invoices and invoice items. Wire multi-visit UI and write regression tests.
+- **[api/mobile] Contract hardening**
+  - Confirm v1 endpoints for Patients, Visit Services, Messaging match `WEB_MOBILE_INTEGRATION_GUIDE.md` contract tests.
+- **[security] RBAC matrix confirmation**
+  - Ensure module keys from backend match sidebar gating and policies. Document in `RBAC_ROLE_ACCESS_MATRIX.md`.
+- **[ops] Production readiness**
+  - Docker images, ENV hardening, rate limiting, queues, cron, and backups. See `PRODUCTION_READINESS.md`.
+
+---
+
+## 7. Release Checklist (Go-Live)
+
+- Environment: .env reviewed, mail/SMS keys set, Sanctum + CORS configured
+- Database: run all migrations, seed base roles/permissions, create admin
+- Queues/Crons: horizon/queue workers, scheduler for reports/notifications
+- Storage: symlink, S3 buckets if configured, retention policies
+- Monitoring: error tracking, metrics dashboards, slow query logs
+- Security: permissions audit, super-admin isolation, password policies
+- Docs: README, AI onboarding, user guides, and this roadmap up-to-date
+
+---
+
+## 8. Presentation Pointers
+
+- Use `PRESENTATION_SLIDE_DECK_OUTLINE.md` as the basis for stakeholder slides
+- Demo order: Dashboard → Patients → Visit Services (GPS) → Messaging → Inventory → Marketing ROI → Insurance → Reports → Mobile parity
+
