@@ -141,6 +141,7 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
       // Only import non-sensitive settings
       final allowedKeys = {
         'themeMode',
+        'brandThemeId',
         'language',
         'fontSize',
         'isNotificationsEnabled',
@@ -176,6 +177,7 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
         (e) => e.name == map['themeMode'],
         orElse: () => AppThemeMode.system,
       ),
+      brandThemeId: map['brandThemeId'] as String? ?? 'geraye',
       language: AppLanguage.fromCode(map['language'] ?? 'en'),
       isDarkMode: map['isDarkMode'] ?? false,
       fontSize: FontSize.values.firstWhere(
@@ -209,6 +211,7 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
   Map<String, dynamic> _appSettingsToMap(AppSettings settings) {
     return {
       'themeMode': settings.themeMode.name,
+      'brandThemeId': settings.brandThemeId,
       'language': settings.language.code,
       'isDarkMode': settings.isDarkMode,
       'fontSize': settings.fontSize.name,

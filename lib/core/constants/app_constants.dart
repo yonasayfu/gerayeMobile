@@ -1,3 +1,5 @@
+import '../config/app_environment.dart';
+
 /// Application-wide constants for Geraye Healthcare
 class AppConstants {
   // App Information
@@ -12,9 +14,9 @@ class AppConstants {
   // iOS Simulator: 'http://127.0.0.1:8000'
   // Android Emulator: 'http://10.0.2.2:8000'
   // Physical Device: 'http://YOUR_LOCAL_IP:8000'
-  static const String baseUrl = 'http://10.0.2.2:8000';  // Android emulator
-  static const String apiVersion = 'v1';
-  static const String apiBaseUrl = '$baseUrl/api/$apiVersion';
+  static String get baseUrl => AppEnvironment.current.baseUrl;
+  static String get apiVersion => AppEnvironment.current.apiVersion;
+  static String get apiBaseUrl => '${baseUrl}/api/$apiVersion';
   
   // WebSocket Configuration
   static const String websocketUrl = 'ws://localhost:8080';
@@ -41,6 +43,7 @@ class AppConstants {
   static const String marketingCampaignsCacheKey = 'marketing_campaigns_cache';
   static const String marketingLeadsCacheKey = 'marketing_leads_cache';
   static const String marketingAnalyticsCacheKey = 'marketing_analytics_cache';
+  static const String featureFlagsCacheKey = 'feature_flags_cache';
   
   // Pagination
   static const int defaultPageSize = 20;
@@ -80,8 +83,8 @@ class AppConstants {
   static const double defaultPadding = 16.0;
   static const double smallPadding = 8.0;
   static const double largePadding = 24.0;
-  static const double defaultBorderRadius = 8.0;
-  static const double smallBorderRadius = 4.0;
+  static const double defaultBorderRadius = 12.0;
+  static const double smallBorderRadius = 8.0;
   static const double largeBorderRadius = 16.0;
   
   // Message Constants
@@ -137,10 +140,11 @@ class AppConstants {
   static const bool enableCrashReporting = true;
   
   // Environment
-  static const String environment = String.fromEnvironment('ENVIRONMENT', defaultValue: 'development');
-  static const bool isProduction = environment == 'production';
-  static const bool isDevelopment = environment == 'development';
-  static const bool isStaging = environment == 'staging';
+  static String get environment => AppEnvironment.current.name;
+  static bool get isProduction => environment == 'production';
+  static bool get isDevelopment => environment == 'development';
+  static bool get isStaging => environment == 'staging';
+  static bool get analyticsEnabled => AppEnvironment.current.enableAnalytics;
 
   // Healthcare-specific Constants
   static const int maxVisitDuration = 480; // 8 hours in minutes
@@ -194,9 +198,9 @@ class AppConstants {
   ];
 
   // Colors (Healthcare Theme)
-  static const int primaryColorValue = 0xFF2E7D32; // Healthcare Green
-  static const int secondaryColorValue = 0xFF1976D2; // Medical Blue
-  static const int emergencyColorValue = 0xFFD32F2F; // Emergency Red
-  static const int warningColorValue = 0xFFF57C00; // Warning Orange
+  static const int primaryColorValue = 0xFF2E7D32;
+  static const int secondaryColorValue = 0xFF1976D2;
+  static const int emergencyColorValue = 0xFFD32F2F;
+  static const int warningColorValue = 0xFFF57C00;
   static const int successColorValue = 0xFF388E3C; // Success Green
 }

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/access/mobile_access_control.dart';
-import '../../../core/router/app_router.dart';
+import '../../../domain/entities/module_access.dart';
+import '../../../features/feature_entry.dart';
+import '../../../features/feature_registry.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/module_provider.dart';
 import '../../providers/persona_provider.dart';
-import '../../../domain/entities/module_access.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
@@ -19,7 +19,20 @@ class HomePage extends ConsumerWidget {
     final persona = ref.watch(mobilePersonaProvider);
     final moduleMap = {for (final module in modules) module.key: module};
 
-    final navItems = _buildNavItems(context, persona, moduleMap, modules);
+    final featureEntries = FeatureRegistry.featuresFor(persona, moduleMap);
+    final navItems = featureEntries
+        .map(
+          (entry) => _NavigationItem(
+            title: entry.title,
+            subtitle: entry.subtitle,
+            icon: entry.icon,
+            onTap: entry.onTap,
+          ),
+        )
+        .toList(growable: false);
+    final width = MediaQuery.of(context).size.width;
+    final crossAxisCount = _resolveGridCount(width);
+    final gridAspectRatio = _resolveCardAspectRatio(width);
 
     return Scaffold(
       appBar: AppBar(
@@ -32,335 +45,317 @@ class HomePage extends ConsumerWidget {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildAccessSummary(authState.user?.roles ?? const [], modules, persona),
-            const SizedBox(height: 24),
-            if (navItems.isEmpty)
-              const _EmptyAccessNotice()
-            else
-              Expanded(
-                child: GridView.builder(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                    childAspectRatio: 1.2,
-                  ),
-                  itemCount: navItems.length,
-                  itemBuilder: (context, index) {
-                    final item = navItems[index];
-                    return _ModuleCard(item: item);
-                  },
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: _buildHeader(
+                context,
+                authState,
+                persona,
+                modules,
+                featureEntries,
+              ),
+            ),
+          ),
+          if (navItems.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: const _EmptyAccessNotice(),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+              sliver: SliverGrid(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => _ModuleCard(item: navItems[index]),
+                  childCount: navItems.length,
+                ),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  crossAxisSpacing: 16,
+                  mainAxisSpacing: 16,
+                  childAspectRatio: gridAspectRatio,
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
 
-  List<_NavigationItem> _buildNavItems(
+  Widget _buildHeader(
     BuildContext context,
+    AuthState authState,
     MobilePersona persona,
-    Map<String, ModuleAccess> moduleMap,
     List<ModuleAccess> modules,
+    List<FeatureEntry> featureEntries,
   ) {
-    switch (persona) {
-      case MobilePersona.superAdmin:
-        return _administratorNavItems(context, moduleMap);
-      case MobilePersona.doctor:
-      case MobilePersona.nurse:
-        return _clinicianNavItems(context, moduleMap);
-      case MobilePersona.patient:
-        return _patientNavItems(context, moduleMap);
-      case MobilePersona.unsupported:
-        return const [];
-    }
-  }
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final roles = authState.user?.roles ?? const [];
+    final topModules = modules.take(3).toList();
+    final hasMoreModules = modules.length > topModules.length;
+    final quickActions = featureEntries.take(3).toList();
 
-  List<_NavigationItem> _administratorNavItems(
-    BuildContext context,
-    Map<String, ModuleAccess> moduleMap,
-  ) {
-    final items = <_NavigationItem>[];
-
-    if (_canViewModule(moduleMap, 'dashboards')) {
-      items.add(_NavigationItem(
-        title: 'Dashboards',
-        subtitle: 'KPIs and operational metrics',
-        icon: Icons.dashboard,
-        onTap: () => context.push(AppRoutes.dashboard),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'patients')) {
-      items.add(_NavigationItem(
-        title: 'Patients',
-        subtitle: 'Roster and care journeys',
-        icon: Icons.personal_injury,
-        onTap: () => AppNavigation.toPatients(context),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'clinical')) {
-      items.add(_NavigationItem(
-        title: 'Visits',
-        subtitle: 'Field services and check-ins',
-        icon: Icons.local_hospital,
-        onTap: () => AppNavigation.toVisits(context),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'staff-ops')) {
-      items.add(_NavigationItem(
-        title: 'Staff',
-        subtitle: 'Team roster and schedules',
-        icon: Icons.badge,
-        onTap: () => AppNavigation.toStaff(context),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'tasking')) {
-      items.add(_NavigationItem(
-        title: 'Assignments',
-        subtitle: 'Task delegation and follow-up',
-        icon: Icons.assignment_ind,
-        onTap: () => AppNavigation.toMySchedule(context),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'communication')) {
-      items.addAll(_communicationItems(context));
-    }
-
-    if (_canViewModule(moduleMap, 'inventory')) {
-      items.add(_NavigationItem(
-        title: 'Inventory',
-        subtitle: 'Supplies and logistics',
-        icon: Icons.inventory_2,
-        onTap: () => AppNavigation.toInventory(context),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'financial')) {
-      items.add(_NavigationItem(
-        title: 'Financials',
-        subtitle: 'Invoices, payouts, budgets',
-        icon: Icons.payments,
-        onTap: () => context.push(AppRoutes.analytics),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'marketing')) {
-      items.add(_NavigationItem(
-        title: 'Marketing',
-        subtitle: 'Campaigns and leads',
-        icon: Icons.campaign,
-        onTap: () => AppNavigation.toMarketing(context),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'insurance')) {
-      items.add(_NavigationItem(
-        title: 'Insurance',
-        subtitle: 'Policies and claims',
-        icon: Icons.health_and_safety,
-        onTap: () => AppNavigation.toInsurance(context),
-      ));
-    }
-
-    items.addAll(_profileItems(context));
-    return items;
-  }
-
-  List<_NavigationItem> _clinicianNavItems(
-    BuildContext context,
-    Map<String, ModuleAccess> moduleMap,
-  ) {
-    final items = <_NavigationItem>[];
-
-    if (_canViewModule(moduleMap, 'dashboards')) {
-      items.add(_NavigationItem(
-        title: 'Today\'s Overview',
-        subtitle: 'Your performance metrics',
-        icon: Icons.insights,
-        onTap: () => context.push(AppRoutes.dashboard),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'clinical')) {
-      items.add(_NavigationItem(
-        title: 'My Visits',
-        subtitle: 'Schedule, check-ins, notes',
-        icon: Icons.event_available,
-        onTap: () => AppNavigation.toVisits(context),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'patients')) {
-      items.add(_NavigationItem(
-        title: 'Patients',
-        subtitle: 'Care plans and profiles',
-        icon: Icons.people_alt,
-        onTap: () => AppNavigation.toPatients(context),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'tasking')) {
-      items.add(_NavigationItem(
-        title: 'My Assignments',
-        subtitle: 'Delegated tasks and follow-ups',
-        icon: Icons.task_alt,
-        onTap: () => AppNavigation.toMySchedule(context),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'communication')) {
-      items.addAll(_communicationItems(context));
-    }
-
-    items.addAll(_profileItems(context));
-    return items;
-  }
-
-  List<_NavigationItem> _patientNavItems(
-    BuildContext context,
-    Map<String, ModuleAccess> moduleMap,
-  ) {
-    final items = <_NavigationItem>[];
-
-    if (_canViewModule(moduleMap, 'clinical') || _canViewModule(moduleMap, 'patients')) {
-      items.add(_NavigationItem(
-        title: 'My Visits',
-        subtitle: 'Upcoming and past appointments',
-        icon: Icons.event_note,
-        onTap: () => AppNavigation.toVisits(context),
-      ));
-    }
-
-    if (_canViewModule(moduleMap, 'communication')) {
-      items.addAll(_communicationItems(context));
-    }
-
-    // Self-service
-    items.add(_NavigationItem(
-      title: 'My Documents',
-      subtitle: 'Prescriptions and medical files',
-      icon: Icons.description_outlined,
-      onTap: () => AppNavigation.toDocuments(context),
-    ));
-
-    items.add(_NavigationItem(
-      title: 'My Invoices',
-      subtitle: 'Billing history and totals',
-      icon: Icons.receipt_long,
-      onTap: () => AppNavigation.toMyInvoices(context),
-    ));
-
-    items.addAll(_profileItems(context));
-    return items;
-  }
-
-  List<_NavigationItem> _communicationItems(BuildContext context) {
-    return [
-      _NavigationItem(
-        title: 'Messages',
-        subtitle: 'Stay in touch with the care team',
-        icon: Icons.message,
-        onTap: () => AppNavigation.toMessages(context),
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            colorScheme.primary.withOpacity(0.92),
+            colorScheme.secondary.withOpacity(0.85),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
       ),
-      _NavigationItem(
-        title: 'Notifications',
-        subtitle: 'Alerts and reminders',
-        icon: Icons.notifications_active,
-        onTap: () => AppNavigation.toNotifications(context),
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                radius: 34,
+                backgroundColor: Colors.white.withOpacity(0.2),
+                child: Text(
+                  authState.user?.initials ?? 'GH',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Welcome back',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: Colors.white70,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      authState.user?.displayName ?? 'Guest',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _HeaderChip(
+                          label: _personaLabel(persona),
+                          icon: Icons.verified_user,
+                        ),
+                        if (roles.isEmpty)
+                          const _HeaderChip(
+                            label: 'No role assigned',
+                            icon: Icons.info_outline,
+                          )
+                        else
+                          ...roles.take(2).map(
+                            (role) => _HeaderChip(
+                              label: role,
+                              icon: Icons.badge_outlined,
+                            ),
+                          ),
+                        if (roles.length > 2)
+                          _HeaderChip(
+                            label: '+${roles.length - 2} more',
+                            icon: Icons.more_horiz,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          if (quickActions.isNotEmpty) ...[
+            Text(
+              'Quick actions',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: quickActions
+                  .map(
+                    (item) => OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(color: Colors.white.withOpacity(0.6)),
+                        backgroundColor: Colors.white.withOpacity(0.08),
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                      ),
+                      onPressed: () => item.onTap(context),
+                      icon: Icon(item.icon, size: 18),
+                      label: Text(item.title),
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 20),
+          ],
+          _buildModuleOverview(theme, modules, topModules, hasMoreModules),
+        ],
       ),
-    ];
+    );
   }
 
-  List<_NavigationItem> _profileItems(BuildContext context) {
-    return [
-      _NavigationItem(
-        title: 'Profile',
-        subtitle: 'Manage your account',
-        icon: Icons.person,
-        onTap: () => context.push(AppRoutes.profile),
-      ),
-      _NavigationItem(
-        title: 'Settings',
-        subtitle: 'Personalize your experience',
-        icon: Icons.settings,
-        onTap: () => AppNavigation.toSettings(context),
-      ),
-    ];
-  }
-
-  bool _canViewModule(Map<String, ModuleAccess> moduleMap, String key) {
-    final module = moduleMap[key];
-    return module?.canView ?? false;
-  }
-
-  Widget _buildAccessSummary(
-    List<String> roles,
+  Widget _buildModuleOverview(
+    ThemeData theme,
     List<ModuleAccess> modules,
-    MobilePersona persona,
+    List<ModuleAccess> topModules,
+    bool hasMoreModules,
   ) {
-    final roleText = roles.isEmpty ? 'No role assigned' : roles.join(', ');
-    final personaText = _personaLabel(persona);
+    if (modules.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: const [
+            Icon(Icons.lock_outline, color: Colors.white70),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'No mobile modules are enabled yet. Contact your administrator if this is unexpected.',
+                style: TextStyle(color: Colors.white70),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Mobile Persona: $personaText',
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          'Enabled modules',
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-        const SizedBox(height: 4),
-        Text(roleText),
         const SizedBox(height: 12),
-        Text(
-          'Enabled Modules',
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: topModules
+              .map(
+                (module) => _HeaderChip(
+                  label: module.label,
+                  icon: module.canFull
+                      ? Icons.star
+                      : module.canManage
+                          ? Icons.manage_accounts
+                          : Icons.visibility,
+                ),
+              )
+              .toList(),
         ),
-        const SizedBox(height: 4),
-        if (modules.isEmpty)
-          const Text('No mobile modules assigned yet. Contact an administrator if this is unexpected.')
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: modules
-                .map(
-                  (module) => Chip(
-                    label: Text(module.label),
-                    avatar: Icon(
-                      module.canFull
-                          ? Icons.star
-                          : module.canManage
-                              ? Icons.manage_accounts
-                              : Icons.visibility,
-                      size: 16,
-                    ),
-                  ),
-                )
-                .toList(),
+        if (hasMoreModules)
+          Theme(
+            data: theme.copyWith(
+              dividerColor: Colors.white24,
+              listTileTheme: const ListTileThemeData(
+                iconColor: Colors.white,
+                textColor: Colors.white,
+              ),
+            ),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              iconColor: Colors.white,
+              collapsedIconColor: Colors.white,
+              title: const Text(
+                'View all modules',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              childrenPadding: const EdgeInsets.only(top: 8, bottom: 8),
+              children: modules
+                  .skip(topModules.length)
+                  .map(
+                    (module) {
+                      final descriptionText = module.description.trim();
+
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          module.canFull
+                              ? Icons.emoji_events_outlined
+                              : module.canManage
+                                  ? Icons.tune
+                                  : Icons.remove_red_eye_outlined,
+                        ),
+                        title: Text(module.label),
+                        subtitle: descriptionText.isNotEmpty
+                            ? Text(
+                                descriptionText,
+                                style: const TextStyle(color: Colors.white70),
+                              )
+                            : null,
+                      );
+                    },
+                  )
+                  .toList(),
+            ),
           ),
       ],
     );
+  }
+
+  int _resolveGridCount(double width) {
+    if (width >= 1024) return 4;
+    if (width >= 768) return 3;
+    if (width >= 480) return 2;
+    return 1;
+  }
+
+  double _resolveCardAspectRatio(double width) {
+    if (width >= 1200) return 1.25;
+    if (width >= 900) return 1.2;
+    if (width >= 600) return 1.1;
+    if (width >= 480) return 1.0;
+    return 1.2;
   }
 
   String _personaLabel(MobilePersona persona) {
     switch (persona) {
       case MobilePersona.superAdmin:
         return 'Super Admin';
+      case MobilePersona.executive:
+        return 'Executive';
       case MobilePersona.doctor:
         return 'Doctor';
       case MobilePersona.nurse:
         return 'Nurse';
+      case MobilePersona.staff:
+        return 'Staff';
       case MobilePersona.patient:
         return 'Patient';
       case MobilePersona.unsupported:
@@ -373,7 +368,7 @@ class _NavigationItem {
   final String title;
   final String subtitle;
   final IconData icon;
-  final VoidCallback onTap;
+  final FeatureNavigator onTap;
 
   const _NavigationItem({
     required this.title,
@@ -390,34 +385,73 @@ class _ModuleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 2,
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: item.onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(item.icon, size: 32),
-              const Spacer(),
-              Text(
-                item.title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                item.subtitle,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => item.onTap(context),
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            color: theme.brightness == Brightness.dark
+                ? colorScheme.surfaceVariant.withOpacity(0.6)
+                : Colors.white,
+            gradient: theme.brightness == Brightness.dark
+                ? null
+                : LinearGradient(
+                    colors: [
+                      colorScheme.primary.withOpacity(0.12),
+                      colorScheme.secondary.withOpacity(0.08),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.06),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
               ),
             ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 48,
+                  width: 48,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary.withOpacity(0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    item.icon,
+                    size: 26,
+                    color: colorScheme.primary,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  item.title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  item.subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurface.withOpacity(0.7),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -430,16 +464,18 @@ class _EmptyAccessNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Center(
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: const [
             Icon(Icons.lock_outline, size: 48),
             SizedBox(height: 16),
             Text(
               'No modules enabled yet',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
             ),
             SizedBox(height: 8),
             Text(
@@ -449,6 +485,24 @@ class _EmptyAccessNotice extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _HeaderChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+
+  const _HeaderChip({required this.label, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Chip(
+      label: Text(label),
+      labelStyle: const TextStyle(color: Colors.white),
+      avatar: Icon(icon, size: 16, color: Colors.white),
+      backgroundColor: Colors.white.withOpacity(0.12),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     );
   }
 }

@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/storage/local_storage_service.dart';
+import '../../../core/theme/tokens/theme_tokens.dart';
 import '../../../domain/entities/app_settings.dart';
+import '../../../features/theme_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/common/app_loading.dart';
@@ -16,6 +18,8 @@ class SettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settingsState = ref.watch(settingsProvider);
     final authState = ref.watch(authProvider);
+    final themeTokens = ref.watch(themeTokensProvider);
+    final themes = ref.watch(availableThemesProvider);
 
     if (settingsState.isLoading) {
       return const Scaffold(body: Center(child: AppLoading.circular()));
@@ -62,6 +66,7 @@ class SettingsPage extends ConsumerWidget {
           // Appearance Section
           _buildSectionHeader(context, 'Appearance'),
           _buildThemeModeTile(context, ref, settingsState.settings),
+          _buildBrandThemeTile(context, ref, themeTokens, themes),
           _buildLanguageTile(context, ref, settingsState.settings),
           _buildFontSizeTile(context, ref, settingsState.settings),
           const Divider(),
@@ -202,6 +207,54 @@ class SettingsPage extends ConsumerWidget {
       title: const Text('Language'),
       subtitle: Text(settings.language.displayName),
       onTap: () => _showLanguageDialog(context, ref, settings.language),
+    );
+  }
+
+  void _showBrandThemeSheet(
+    BuildContext context,
+    WidgetRef ref,
+    List<ThemeTokens> themes,
+    String currentThemeId,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            children: themes
+                .map(
+                  (theme) => RadioListTile<String>(
+                    value: theme.id,
+                    groupValue: currentThemeId,
+                    title: Text(theme.displayName),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      ref
+                          .read(settingsProvider.notifier)
+                          .updateBrandTheme(value);
+                      Navigator.of(sheetContext).pop();
+                    },
+                  ),
+                )
+                .toList(),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildBrandThemeTile(
+    BuildContext context,
+    WidgetRef ref,
+    ThemeTokens currentTheme,
+    List<ThemeTokens> themes,
+  ) {
+    return ListTile(
+      leading: const Icon(Icons.palette_outlined),
+      title: const Text('Brand Theme'),
+      subtitle: Text(currentTheme.displayName),
+      onTap: () => _showBrandThemeSheet(context, ref, themes, currentTheme.id),
     );
   }
 

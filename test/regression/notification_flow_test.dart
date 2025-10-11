@@ -4,9 +4,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:geraye_healthcare_mobile/core/error/failures.dart';
 import 'package:geraye_healthcare_mobile/core/network/network_info.dart';
 import 'package:geraye_healthcare_mobile/core/sync/background_sync_service.dart';
+import 'package:geraye_healthcare_mobile/core/storage/local_storage_service.dart';
 import 'package:geraye_healthcare_mobile/data/datasources/healthcare_api_service.dart';
 import 'package:geraye_healthcare_mobile/data/models/api_response_model.dart';
-import 'package:geraye_healthcare_mobile/data/models/notification_model.dart';
 import 'package:geraye_healthcare_mobile/data/models/pagination_model.dart';
 import 'package:geraye_healthcare_mobile/data/repositories/healthcare_repository.dart';
 
@@ -16,17 +16,27 @@ class MockNetworkInfo extends Mock implements NetworkInfo {}
 
 class MockOfflineQueueManager extends Mock implements OfflineQueueManager {}
 
+class MockLocalStorageService extends Mock implements LocalStorageService {}
+
 void main() {
+  setUpAll(() {
+    registerFallbackValue(<String, dynamic>{});
+  });
+
   late MockHealthcareApiService apiService;
   late MockNetworkInfo networkInfo;
   late MockOfflineQueueManager offlineQueueManager;
+  late MockLocalStorageService localStorage;
   late HealthcareRepositoryImpl repository;
 
   setUp(() {
     apiService = MockHealthcareApiService();
     networkInfo = MockNetworkInfo();
     offlineQueueManager = MockOfflineQueueManager();
-    repository = HealthcareRepositoryImpl(apiService, networkInfo, offlineQueueManager);
+    localStorage = MockLocalStorageService();
+    when(() => localStorage.cacheNotifications(any<String>())).thenAnswer((_) async {});
+    when(() => localStorage.getCachedNotifications()).thenReturn(null);
+    repository = HealthcareRepositoryImpl(apiService, networkInfo, offlineQueueManager, localStorage);
   });
 
   test('getNotifications returns pagination with unread count', () async {

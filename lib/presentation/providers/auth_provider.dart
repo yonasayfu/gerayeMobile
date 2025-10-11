@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../core/analytics/analytics_service.dart';
 import '../../core/di/injection.dart';
 import '../../core/error/failures.dart';
+import '../../core/notifications/notification_service.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/usecases/auth_usecases.dart';
-import '../../core/notifications/notification_service.dart';
 
 part 'auth_provider.g.dart';
 
@@ -64,27 +65,35 @@ class Auth extends _$Auth {
   }
 
   Future<void> login(String email, String password, {bool rememberMe = false}) async {
-    print('🔐 LOGIN: Starting login for $email');
     state = state.copyWith(isLoading: true, error: null);
 
     final result = await _loginUseCase(email, password, rememberMe: rememberMe);
 
     result.fold(
       (failure) {
-        print('❌ LOGIN: Failed - ${failure.message}');
         state = state.copyWith(
           isLoading: false,
           error: failure.message,
         );
+        getIt<AnalyticsService>().logError(
+          failure,
+          context: {'email': email, 'event': 'login_failure'},
+        );
       },
       (user) {
-        print('✅ LOGIN: Success - user: ${user.name}, roles: ${user.roles}');
         state = state.copyWith(
           isAuthenticated: true,
           isLoading: false,
           user: user,
         );
-        print('✅ LOGIN: State updated - isAuthenticated: ${state.isAuthenticated}');
+        getIt<AnalyticsService>().logEvent('login_success', params: {
+          'user_id': user.id,
+          'roles': user.roles.join(','),
+        });
+        getIt<AnalyticsService>().setUserId(user.id.toString());
+        getIt<AnalyticsService>().setUserProperties({
+          'roles': user.roles.join(','),
+        });
       },
     );
   }
@@ -128,6 +137,8 @@ class Auth extends _$Auth {
         isLoading: false,
       ),
     );
+    getIt<AnalyticsService>().logEvent('logout');
+    getIt<AnalyticsService>().setUserId(null);
   }
 
   Future<void> forgotPassword(String email) async {

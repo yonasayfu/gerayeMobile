@@ -70,6 +70,7 @@ class AppSettings extends Equatable {
   final String timeFormat;
   final String currency;
   final String timezone;
+  final String brandThemeId;
 
   const AppSettings({
     this.themeMode = AppThemeMode.system,
@@ -94,6 +95,7 @@ class AppSettings extends Equatable {
     this.timeFormat = '12h',
     this.currency = 'USD',
     this.timezone = 'UTC',
+    this.brandThemeId = 'geraye',
   });
 
   @override
@@ -120,6 +122,7 @@ class AppSettings extends Equatable {
         timeFormat,
         currency,
         timezone,
+        brandThemeId,
       ];
 
   ThemeMode get materialThemeMode {
@@ -171,6 +174,7 @@ class AppSettings extends Equatable {
     String? timeFormat,
     String? currency,
     String? timezone,
+    String? brandThemeId,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -195,6 +199,7 @@ class AppSettings extends Equatable {
       timeFormat: timeFormat ?? this.timeFormat,
       currency: currency ?? this.currency,
       timezone: timezone ?? this.timezone,
+      brandThemeId: brandThemeId ?? this.brandThemeId,
     );
   }
 }

@@ -3,8 +3,10 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/di/injection.dart';
 import '../../core/analytics/analytics_service.dart';
+import '../../core/theme/tokens/theme_tokens.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/usecases/settings_usecases.dart';
+import '../../features/theme_provider.dart';
 
 part 'settings_provider.g.dart';
 
@@ -78,10 +80,13 @@ class Settings extends _$Settings {
         isLoading: false,
         error: failure.message,
       ),
-      (settings) => state = state.copyWith(
-        settings: settings,
-        isLoading: false,
-      ),
+      (settings) {
+        state = state.copyWith(
+          settings: settings,
+          isLoading: false,
+        );
+        _applyBrandTheme(settings.brandThemeId);
+      },
     );
   }
 
@@ -105,6 +110,32 @@ class Settings extends _$Settings {
         settings: state.settings.copyWith(language: language),
       ),
     );
+  }
+
+  Future<void> updateBrandTheme(String themeId) async {
+    final theme = availableThemes.firstWhere(
+      (t) => t.id == themeId,
+      orElse: () => gerayeThemeTokens,
+    );
+
+    final updatedSettings = state.settings.copyWith(brandThemeId: theme.id);
+    final result = await _saveSettingsUseCase(updatedSettings);
+
+    result.fold(
+      (failure) => state = state.copyWith(error: failure.message),
+      (_) {
+        state = state.copyWith(settings: updatedSettings);
+        ref.read(themeTokensProvider.notifier).state = theme;
+      },
+    );
+  }
+
+  void _applyBrandTheme(String themeId) {
+    final theme = availableThemes.firstWhere(
+      (t) => t.id == themeId,
+      orElse: () => gerayeThemeTokens,
+    );
+    ref.read(themeTokensProvider.notifier).state = theme;
   }
 
   Future<void> updateFontSize(FontSize fontSize) async {

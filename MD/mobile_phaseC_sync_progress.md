@@ -43,3 +43,10 @@
 
 - **Visit card schedule context** – `VisitCard` now derives precise start/end timestamps from actual, check-in, and scheduled fields, formats day/time ranges with `intl`, and exposes consistent duration messaging so staff can see the real window at a glance (`lib/presentation/widgets/healthcare/visit_card.dart`).
 - **Location detail enhancements** – the visit card location row hydrates a cached future that resolves coordinates, computes device-to-patient distance with Geolocator, and exposes a guarded map deeplink while handling permission/service failures gracefully (same file). Runtime caching prevents repeated async work when the list rebuilds.
+
+### 2025-10-11
+
+- **Repository-level offline fallback** – `HealthcareRepositoryImpl` now caches full pagination payloads for patients, visits, and inventory items via `LocalStorageService`, returning the cached snapshot whenever connectivity drops so Riverpod providers get consistent data without custom fallback logic (`lib/data/repositories/healthcare_repository.dart:207`, `lib/data/repositories/healthcare_repository.dart:345`, `lib/data/repositories/healthcare_repository.dart:892`).
+- **Cache validation note** – QA can simulate airplane mode, load each module, and confirm the repository surfaces cached data rather than erroring. Reset between runs by calling `getIt<LocalStorageService>().clearAllCaches()` from the debug console (or reinstalling the app) so cache TTL can be validated cleanly.
+- **Feature flag bootstrap** – `FeatureFlagService` layers environment defaults with `/api/v1/feature-flags` so release toggles (offline mode, push orchestration, analytics) can flip without shipping a new build (`lib/core/config/feature_flag_service.dart`).
+

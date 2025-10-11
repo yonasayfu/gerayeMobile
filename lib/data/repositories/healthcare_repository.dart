@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:dartz/dartz.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/error/failures.dart';
 import '../../core/network/network_info.dart';
+import '../../core/storage/local_storage_service.dart';
 import '../../core/sync/background_sync_service.dart';
 import '../../core/sync/sync_service.dart';
 import '../datasources/healthcare_api_service.dart';
@@ -184,12 +187,14 @@ class HealthcareRepositoryImpl implements HealthcareRepository {
   final HealthcareApiService _apiService;
   final NetworkInfo _networkInfo;
   final OfflineQueueManager _offlineQueueManager;
+  final LocalStorageService _localStorage;
   static const String _offlineMessage = AppConstants.offlineQueueMessage;
 
   HealthcareRepositoryImpl(
     this._apiService,
     this._networkInfo,
     this._offlineQueueManager,
+    this._localStorage,
   );
 
   @override
@@ -213,6 +218,13 @@ class HealthcareRepositoryImpl implements HealthcareRepository {
         );
 
         if (response.success && response.data != null) {
+          try {
+            final payload = jsonEncode(
+              response.data!.toJson((patient) => patient.toJson()),
+            );
+            await _localStorage.cachePatients(payload);
+          } catch (_) {}
+
           return Right(response.data!);
         } else {
           return Left(ServerFailure(response.message ?? 'Failed to fetch patients'));
@@ -220,9 +232,23 @@ class HealthcareRepositoryImpl implements HealthcareRepository {
       } catch (e) {
         return Left(ServerFailure(e.toString()));
       }
-    } else {
-      return Left(NetworkFailure('No internet connection'));
     }
+
+    final cached = _localStorage.getCachedPatients();
+    if (cached != null) {
+      try {
+        final decoded = jsonDecode(cached) as Map<String, dynamic>;
+        final cachedResult = PaginationModel.fromJson(
+          decoded,
+          (json) => PatientModel.fromJson(
+            Map<String, dynamic>.from(json as Map),
+          ),
+        );
+        return Right(cachedResult);
+      } catch (_) {}
+    }
+
+    return Left(NetworkFailure('No internet connection'));
   }
 
   @override
@@ -335,6 +361,13 @@ class HealthcareRepositoryImpl implements HealthcareRepository {
         );
 
         if (response.success && response.data != null) {
+          try {
+            final payload = jsonEncode(
+              response.data!.toJson((visit) => visit.toJson()),
+            );
+            await _localStorage.cacheVisits(payload);
+          } catch (_) {}
+
           return Right(response.data!);
         } else {
           return Left(ServerFailure(response.message ?? 'Failed to fetch visits'));
@@ -342,9 +375,23 @@ class HealthcareRepositoryImpl implements HealthcareRepository {
       } catch (e) {
         return Left(ServerFailure(e.toString()));
       }
-    } else {
-      return Left(NetworkFailure('No internet connection'));
     }
+
+    final cached = _localStorage.getCachedVisits();
+    if (cached != null) {
+      try {
+        final decoded = jsonDecode(cached) as Map<String, dynamic>;
+        final cachedResult = PaginationModel.fromJson(
+          decoded,
+          (json) => VisitServiceModel.fromJson(
+            Map<String, dynamic>.from(json as Map),
+          ),
+        );
+        return Right(cachedResult);
+      } catch (_) {}
+    }
+
+    return Left(NetworkFailure('No internet connection'));
   }
 
   @override
@@ -848,6 +895,13 @@ class HealthcareRepositoryImpl implements HealthcareRepository {
         );
 
         if (response.success && response.data != null) {
+          try {
+            final payload = jsonEncode(
+              response.data!.toJson((item) => item.toJson()),
+            );
+            await _localStorage.cacheInventoryItems(payload);
+          } catch (_) {}
+
           return Right(response.data!);
         } else {
           return Left(ServerFailure(response.message ?? 'Failed to fetch inventory items'));
@@ -855,6 +909,20 @@ class HealthcareRepositoryImpl implements HealthcareRepository {
       } catch (e) {
         return Left(ServerFailure(e.toString()));
       }
+    }
+
+    final cached = _localStorage.getCachedInventoryItems();
+    if (cached != null) {
+      try {
+        final decoded = jsonDecode(cached) as Map<String, dynamic>;
+        final cachedResult = PaginationModel.fromJson(
+          decoded,
+          (json) => InventoryItemModel.fromJson(
+            Map<String, dynamic>.from(json as Map),
+          ),
+        );
+        return Right(cachedResult);
+      } catch (_) {}
     }
 
     return Left(NetworkFailure('No internet connection'));

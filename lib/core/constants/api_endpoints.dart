@@ -1,7 +1,9 @@
+import '../config/app_environment.dart';
+
 /// API endpoint constants
 class ApiEndpoints {
   // Base
-  static const String baseUrl = 'http://10.0.2.2:8000/api/v1';  // Android emulator
+  static String get baseUrl => '${AppEnvironment.current.baseUrl}/api/${AppEnvironment.current.apiVersion}';
   
   // Authentication
   static const String login = '/login';
@@ -68,6 +70,7 @@ class ApiEndpoints {
   static const String unreadNotificationCount = '/notifications/unread/count';
   static const String notificationStats = '/notifications/stats';
   static const String pushTokens = '/push-tokens';
+  static const String featureFlags = '/feature-flags';
 
   // Messages & Conversations
   static const String conversations = '/conversations';

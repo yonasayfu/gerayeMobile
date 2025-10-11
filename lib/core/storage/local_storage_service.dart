@@ -279,6 +279,21 @@ class LocalStorageService {
     return null;
   }
 
+  Future<void> cacheFeatureFlags(String data) async {
+    await setString(AppConstants.featureFlagsCacheKey, data);
+    await setCacheTimestamp(AppConstants.featureFlagsCacheKey);
+  }
+
+  String? getCachedFeatureFlags() {
+    if (isCacheValid(
+      AppConstants.featureFlagsCacheKey,
+      AppConstants.mediumCacheDuration,
+    )) {
+      return getString(AppConstants.featureFlagsCacheKey);
+    }
+    return null;
+  }
+
   // Clear all app caches
   Future<void> clearAllCaches() async {
     await Future.wait([
@@ -289,6 +304,7 @@ class LocalStorageService {
       clearCache(AppConstants.visitsCacheKey),
       clearCache(AppConstants.inventoryItemsCacheKey),
       clearCache(AppConstants.inventoryRequestsCacheKey),
+      clearCache(AppConstants.featureFlagsCacheKey),
       // Clear all message caches
       ...getKeys()
           .where((key) => key.startsWith(AppConstants.messagesCacheKey))

@@ -13,6 +13,7 @@ import 'package:dio/dio.dart' as _i361;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart' as _i558;
 import 'package:geraye_healthcare_mobile/core/analytics/analytics_service.dart'
     as _i665;
+import 'package:geraye_healthcare_mobile/core/config/feature_flag_service.dart' as _i112;
 import 'package:geraye_healthcare_mobile/core/database/database_service.dart'
     as _i610;
 import 'package:geraye_healthcare_mobile/core/di/injection.dart' as _i73;
@@ -105,6 +106,11 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i895.Connectivity>(() => registerModule.connectivity);
     gh.lazySingleton<_i665.AnalyticsService>(
         () => registerModule.analyticsService);
+    gh.lazySingleton<_i112.FeatureFlagService>(
+        () => _i112.FeatureFlagService(
+              gh<_i562.DioClient>(),
+              gh<_i365.LocalStorageService>(),
+            ));
     gh.lazySingleton<_i365.LocalStorageService>(() =>
         registerModule.localStorageService(gh<_i460.SharedPreferences>()));
     gh.lazySingleton<_i542.NetworkInfo>(
@@ -210,6 +216,7 @@ extension GetItInjectableX on _i174.GetIt {
               gh<_i62.HealthcareApiService>(),
               gh<_i542.NetworkInfo>(),
               gh<_i540.OfflineQueueManager>(),
+              gh<_i365.LocalStorageService>(),
             ));
     gh.lazySingleton<_i1036.UserRepository>(() => _i991.UserRepositoryImpl(
           gh<_i1066.UserRemoteDataSource>(),
